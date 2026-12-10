@@ -15,6 +15,20 @@
       "when": 1796882473642,
       "tag": "0001_grants_and_audit_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796902303736,
+      "tag": "0002_vault_timelock_escrow",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796902314422,
+      "tag": "0003_vault_grants",
+      "breakpoints": true
     }
   ]
 }

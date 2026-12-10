@@ -63,10 +63,23 @@ const messages: Partial<Record<ErrorCode, string>> = {
   [ErrorCode.Conflict]: "That has already changed. Refresh and try again.",
   [ErrorCode.RateLimited]: "Too many attempts. Wait a minute and try again.",
   [ErrorCode.ServiceUnavailable]: "We can't reach Wait For It right now. Try again in a moment.",
+  [ErrorCode.VaultNotSetUp]: "Set up your vault first.",
 };
+
+/** Codes whose server message is written for the person reading it. */
+const serverWorded = new Set<ErrorCode>([
+  ErrorCode.Conflict,
+  ErrorCode.QuotaExceeded,
+  ErrorCode.Forbidden,
+]);
 
 /** The message to show a person for any error thrown while talking to the API. */
 export function messageFor(error: unknown): string {
-  if (error instanceof ApiError) return messages[error.code] ?? "Something went wrong. Try again.";
+  if (error instanceof ApiError) {
+    if (error.code === ErrorCode.ValidationFailed && error.fieldErrors[0])
+      return error.fieldErrors[0].message;
+    if (serverWorded.has(error.code) && error.message !== error.code) return error.message;
+    return messages[error.code] ?? "Something went wrong. Try again.";
+  }
   return "Something went wrong. Try again.";
 }

@@ -1,0 +1,16 @@
+diff --git a/age/utils-crypto.js b/age/utils-crypto.js
+index 821ff0435beefeb6405408f1a54de9fb16fbe402..ccd258c2a6650a5537c15899400f63c160bdbc21 100644
+--- a/age/utils-crypto.js
++++ b/age/utils-crypto.js
+@@ -13,8 +13,9 @@ function createMacKey(fileKey, macMessage, headerText) {
+ exports.createMacKey = createMacKey;
+ // returns a string of n bytes read from a CSPRNG like /dev/urandom.
+ async function random(n) {
+-    if (typeof window === "object" && "crypto" in window) {
+-        return window.crypto.getRandomValues(new Uint8Array(n));
++    // Patched for Wait For It: also use Web Crypto in Web Workers, which have no window.
++    if (typeof globalThis.crypto === "object" && typeof globalThis.crypto.getRandomValues === "function") {
++        return globalThis.crypto.getRandomValues(new Uint8Array(n));
+     }
+     // parcel likes to resolve polyfills for things even if they aren't used
+     // so this indirection tricks it into not doing it and not complaining :)

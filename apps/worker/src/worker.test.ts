@@ -1,5 +1,5 @@
 import { startTestDatabase } from "@wfi/db/testing";
-import { createDatabase, createLogger, systemClock } from "@wfi/server";
+import { createDatabase, createLogger, memoryObjectStore, systemClock } from "@wfi/server";
 import { Writable } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createWorker, type Worker } from "./worker";
@@ -25,6 +25,7 @@ describe("worker", () => {
       db: database.db,
       clock: systemClock,
       config: { sessionIdleDays: 7 },
+      storage: memoryObjectStore(),
       logger: createLogger({ level: "info", name: "worker-test" }, stream),
       pollingIntervalSeconds: 0.5,
     });

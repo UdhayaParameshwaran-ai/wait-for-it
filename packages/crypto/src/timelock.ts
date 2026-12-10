@@ -38,6 +38,9 @@ function roundMath(genesisMs: number, periodMs: number) {
   };
 }
 
+/** Round and time arithmetic for quicknet, without any cryptography. The server uses it to check locks. */
+export const quicknetRounds = roundMath(QUICKNET.genesisTime * 1000, QUICKNET.period * 1000);
+
 export function drandQuicknet(fetchBeacon: FetchBeacon): TimeLock {
   const math = roundMath(QUICKNET.genesisTime * 1000, QUICKNET.period * 1000);
   // Chain info is fixed and public, so locking needs no network. Beacons fetched for

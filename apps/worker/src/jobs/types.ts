@@ -1,10 +1,16 @@
 import type { Db } from "@wfi/db";
-import type { Clock, Logger } from "@wfi/server";
+import type { Clock, Logger, ObjectStore } from "@wfi/server";
 import type { Job } from "pg-boss";
 
 export type WorkerSettings = { sessionIdleDays: number };
 
-export type JobContext = { logger: Logger; db: Db; clock: Clock; config: WorkerSettings };
+export type JobContext = {
+  logger: Logger;
+  db: Db;
+  clock: Clock;
+  storage: ObjectStore;
+  config: WorkerSettings;
+};
 
 export type JobDefinition<T = unknown> = {
   /** Must also be listed in queueNames (@wfi/server), so migrations create the queue. */

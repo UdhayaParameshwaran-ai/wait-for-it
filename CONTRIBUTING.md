@@ -48,3 +48,14 @@ pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
 Keep pull requests small and about one thing. Describe what changed and how you tested it.
+
+## Patched dependencies
+
+Avoid patching third-party code. When there is no other way, use `pnpm patch`, explain the
+change in a comment inside the patch, and add a test to `packages/crypto/src/patches.test.ts`
+(or the package that uses it) that fails if the patch stops being applied, for example after
+an upgrade. Current patches:
+
+| Package        | Why                                                                                     |
+| -------------- | --------------------------------------------------------------------------------------- |
+| `tlock-js@0.9` | Uses Web Crypto randomness inside Web Workers; upstream only checks for `window` there. |

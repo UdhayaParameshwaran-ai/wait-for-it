@@ -1,4 +1,13 @@
-import { vaultKeysSchema, type VaultSetupRequest } from "@wfi/contracts";
+import {
+  contentLinkSchema,
+  createItemResponseSchema,
+  lockOptionsSchema,
+  vaultItemDetailSchema,
+  vaultItemListSchema,
+  vaultKeysSchema,
+  type CommitItemRequest,
+  type VaultSetupRequest,
+} from "@wfi/contracts";
 import { z } from "zod";
 import { apiRequest } from "./client";
 
@@ -6,3 +15,46 @@ export const fetchVaultKeys = () => apiRequest("/v1/vault/keys", { schema: vault
 
 export const setUpVault = (setup: VaultSetupRequest) =>
   apiRequest("/v1/vault/setup", { method: "POST", body: setup, schema: z.unknown() });
+
+export const fetchLockOptions = () =>
+  apiRequest("/v1/vault/lock-options", { schema: lockOptionsSchema });
+
+export const createItem = (sizeBytes: number) =>
+  apiRequest("/v1/vault/items", {
+    method: "POST",
+    body: { sizeBytes },
+    schema: createItemResponseSchema,
+  });
+
+export const commitItem = (id: string, body: CommitItemRequest) =>
+  apiRequest(`/v1/vault/items/${id}/commit`, { method: "POST", body, schema: z.unknown() });
+
+export const fetchItems = () => apiRequest("/v1/vault/items", { schema: vaultItemListSchema });
+
+export const fetchItem = (id: string) =>
+  apiRequest(`/v1/vault/items/${id}`, { schema: vaultItemDetailSchema });
+
+/** Downloads the encrypted file through a short-lived storage link. */
+export async function fetchContent(id: string) {
+  const { url } = await apiRequest(`/v1/vault/items/${id}/content`, { schema: contentLinkSchema });
+  const res = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
+  if (!res.ok) throw new Error(`Download failed (${res.status})`);
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+/** Uploads the encrypted file straight to storage. */
+export async function uploadContent(url: string, content: Uint8Array) {
+  const res = await fetch(url, {
+    method: "PUT",
+    body: new Blob([content as BlobPart]),
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+  });
+  if (!res.ok) throw new Error(`Upload failed (${res.status})`);
+}
+
+export const vaultQueryKeys = {
+  items: ["vault", "items"] as const,
+  item: (id: string) => ["vault", "items", id] as const,
+  options: ["vault", "lock-options"] as const,
+};

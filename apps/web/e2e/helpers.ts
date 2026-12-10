@@ -16,3 +16,24 @@ export async function signIn(page: Page, email: string) {
   await page.goto(link);
   await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
 }
+
+export const VAULT_PASSWORD = "a long vault password 4 tests";
+
+/** From the account page: sets up the vault and returns the recovery code. Leaves the vault unlocked. */
+export async function setUpVault(page: Page) {
+  await page.getByRole("link", { name: "Set up your vault" }).click();
+  await page.getByLabel("Vault password", { exact: true }).fill(VAULT_PASSWORD);
+  await page.getByLabel("Repeat vault password").fill(VAULT_PASSWORD);
+  await page.getByRole("button", { name: "Continue" }).click();
+  const code = (await page.getByTestId("recovery-code").textContent())!.trim();
+  await page.getByLabel("Last 4 characters of your recovery code").fill(code.slice(-4));
+  await page.getByRole("button", { name: "Finish setup" }).click();
+  await expect(page.getByText("Your vault is unlocked")).toBeVisible();
+  return code;
+}
+
+/** The value a datetime-local input expects, in the browser's time zone, to the second. */
+export function localDateTime(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}

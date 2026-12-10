@@ -2,7 +2,7 @@ import cookie from "@fastify/cookie";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import type { Db } from "@wfi/db";
-import type { Clock, Logger } from "@wfi/server";
+import type { Clock, Logger, ObjectStore } from "@wfi/server";
 import Fastify, { type FastifyBaseLogger } from "fastify";
 import {
   jsonSchemaTransform,
@@ -18,6 +18,8 @@ import { healthRoutes } from "./modules/health/health.routes";
 import type { Mailer } from "./modules/notifications/mailer";
 import { accountsRoutes } from "./modules/accounts/accounts.routes";
 import { createAccountsService } from "./modules/accounts/accounts.service";
+import { vaultRoutes } from "./modules/vault/vault.routes";
+import { createVaultService } from "./modules/vault/vault.service";
 import { registerErrorHandler } from "./plugins/error-handler";
 import { registerOriginCheck } from "./plugins/origin-check";
 import { generateRequestId, registerRequestId } from "./plugins/request-id";
@@ -32,6 +34,15 @@ export type AppConfig = {
   signInLinkMinutes: number;
   sessionMaxAgeDays: number;
   sessionIdleDays: number;
+  vault: {
+    maxFileBytes: number;
+    quotaBytes: number;
+    minLockDays: number;
+    maxLockDays: number;
+    uploadLinkMinutes: number;
+  };
+  /** The public half of the escrow key, given to browsers to protect our spare copy of T. */
+  escrow: { keyId: string; publicKey: string };
 };
 
 export type AppDeps = {
@@ -39,6 +50,7 @@ export type AppDeps = {
   logger: Logger;
   database: { db: Db; ping(): Promise<void> };
   mailer: Mailer;
+  storage: ObjectStore;
   clock: Clock;
   /** Absent when Google sign-in is not configured. */
   google?: GoogleSignIn;
@@ -99,6 +111,14 @@ export function buildApp(deps: AppDeps) {
 
   const accounts = createAccountsService({ db: deps.database.db, clock: deps.clock });
   app.register(accountsRoutes(auth, accounts));
+
+  const vault = createVaultService({
+    db: deps.database.db,
+    clock: deps.clock,
+    storage: deps.storage,
+    config: deps.config,
+  });
+  app.register(vaultRoutes(auth, vault));
 
   return app;
 }

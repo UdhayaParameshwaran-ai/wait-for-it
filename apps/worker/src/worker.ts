@@ -1,5 +1,5 @@
 import type { Db } from "@wfi/db";
-import type { Clock, Logger } from "@wfi/server";
+import type { Clock, Logger, ObjectStore } from "@wfi/server";
 import { PgBoss } from "pg-boss";
 import { jobs as allJobs } from "./jobs";
 import type { JobDefinition, WorkerSettings } from "./jobs/types";
@@ -10,6 +10,7 @@ export type WorkerOptions = {
   clock: Clock;
   logger: Logger;
   config: WorkerSettings;
+  storage: ObjectStore;
   jobs?: JobDefinition[];
   pollingIntervalSeconds?: number;
 };
@@ -21,7 +22,7 @@ export type Worker = {
 };
 
 export function createWorker(options: WorkerOptions): Worker {
-  const { logger, db, clock, config } = options;
+  const { logger, db, clock, config, storage } = options;
   const jobs = options.jobs ?? allJobs;
   // The queue tables and queues are created by migrations (pnpm db:migrate); the
   // worker role may use them but not change them.
@@ -42,7 +43,13 @@ export function createWorker(options: WorkerOptions): Worker {
           job.name,
           { pollingIntervalSeconds: options.pollingIntervalSeconds ?? 2 },
           async (batch) => {
-            await job.run(batch, { logger: logger.child({ job: job.name }), db, clock, config });
+            await job.run(batch, {
+              logger: logger.child({ job: job.name }),
+              db,
+              clock,
+              config,
+              storage,
+            });
           },
         );
         if (job.cron) await boss.schedule(job.name, job.cron);

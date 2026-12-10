@@ -10,6 +10,8 @@ export const ErrorCode = {
   Unauthenticated: "UNAUTHENTICATED",
   Forbidden: "FORBIDDEN",
   Conflict: "CONFLICT",
+  VaultNotSetUp: "VAULT_NOT_SET_UP",
+  QuotaExceeded: "QUOTA_EXCEEDED",
   RateLimited: "RATE_LIMITED",
   ServiceUnavailable: "SERVICE_UNAVAILABLE",
   Internal: "INTERNAL_ERROR",

@@ -20,7 +20,9 @@ export default defineConfig({
     {
       command: "pnpm --filter @wfi/api dev",
       url: "http://127.0.0.1:3000/health/ready",
-      reuseExistingServer: !process.env["CI"],
+      // A started-here API allows locks of seconds, so tests can open them (never in production).
+      env: { LOCK_MIN_DAYS: "0" },
+      reuseExistingServer: false,
       cwd: "../..",
     },
     {

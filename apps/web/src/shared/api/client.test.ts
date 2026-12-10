@@ -85,6 +85,21 @@ describe("messageFor", () => {
     );
   });
 
+  it("uses the server's own words where they are written for people", () => {
+    expect(
+      messageFor(
+        new ApiError(409, ErrorCode.QuotaExceeded, "r", [], "This would go over your 100 MB."),
+      ),
+    ).toBe("This would go over your 100 MB.");
+    expect(
+      messageFor(
+        new ApiError(400, ErrorCode.ValidationFailed, "r", [
+          { field: "lock.unlockAt", message: "Choose a date in the future." },
+        ]),
+      ),
+    ).toBe("Choose a date in the future.");
+  });
+
   it("gives a generic message for anything else", () => {
     expect(messageFor(new Error("boom"))).toMatch(/something went wrong/i);
   });

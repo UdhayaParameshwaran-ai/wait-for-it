@@ -4,6 +4,8 @@ import { CheckEmailPage } from "../features/auth/check-email-page";
 import { LinkPage } from "../features/auth/link-page";
 import { SignInPage } from "../features/auth/sign-in-page";
 import { HomePage } from "../features/home/home-page";
+import { ItemPage } from "../features/vault/item-page";
+import { LockItemPage } from "../features/vault/lock-item-page";
 import { VaultPage } from "../features/vault/vault-page";
 import { VaultSetupPage } from "../features/vault/vault-setup-page";
 import { RequireAuth } from "./require-auth";
@@ -23,6 +25,22 @@ export const router = createBrowserRouter([
         element: (
           <RequireAuth>
             <VaultPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "vault/new",
+        element: (
+          <RequireAuth>
+            <LockItemPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "vault/items/:id",
+        element: (
+          <RequireAuth>
+            <ItemPage />
           </RequireAuth>
         ),
       },

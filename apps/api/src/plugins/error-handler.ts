@@ -1,5 +1,5 @@
 import { ErrorCode, type FieldError, type Problem } from "@wfi/contracts";
-import { AppError } from "@wfi/server";
+import { AppError, ValidationError } from "@wfi/server";
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { hasZodFastifySchemaValidationErrors } from "fastify-type-provider-zod";
 
@@ -50,7 +50,8 @@ export function registerErrorHandler(app: FastifyInstance) {
     }
 
     if (error instanceof AppError) {
-      return sendProblem(request, reply, error.status, error.code, error.message);
+      const fieldErrors = error instanceof ValidationError ? error.fieldErrors : undefined;
+      return sendProblem(request, reply, error.status, error.code, error.message, fieldErrors);
     }
 
     // Errors raised by Fastify itself, such as a malformed body or one that is too large.

@@ -1,105 +1,72 @@
-import { useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { messageFor } from "../../shared/api/client";
+import { fetchItems, vaultQueryKeys } from "../../shared/api/vault";
 import { useVault } from "../../shared/crypto/vault-context";
-import { useMe } from "../../shared/hooks/use-me";
-import { Alert } from "../../shared/ui/alert";
+import { useNow } from "../../shared/hooks/use-now";
 import { Button } from "../../shared/ui/button";
 import { Page } from "../../shared/ui/page";
-import { TextField } from "../../shared/ui/text-field";
+import { timeLeft } from "./time-left";
+import { kindLabel, useItemMetas } from "./use-item-metas";
+import { VaultGate } from "./vault-gate";
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export function VaultPage() {
-  const me = useMe().data;
-  const vault = useVault();
-
-  if (!me?.vaultSetUp) {
-    return (
-      <Page title="Your vault">
-        <p className="text-stone-600">You haven't set up your vault yet.</p>
-        <Link to="/vault/setup" className="font-medium underline underline-offset-4">
-          Set up your vault
-        </Link>
-      </Page>
-    );
-  }
-
   return (
-    <Page title="Your vault">
-      {vault.unlocked ? (
-        <>
-          <p className="text-stone-600">
-            Your vault is unlocked on this device. It locks itself after 15 minutes without
-            activity.
-          </p>
-          <Button variant="secondary" onClick={() => void vault.lock()}>
-            Lock now
-          </Button>
-        </>
-      ) : (
-        <UnlockForm />
-      )}
-    </Page>
+    <VaultGate title="Your vault">
+      <UnlockedVault />
+    </VaultGate>
   );
 }
 
-function UnlockForm() {
+function UnlockedVault() {
   const vault = useVault();
-  const [useCode, setUseCode] = useState(false);
-  const [value, setValue] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const failure = await vault.unlock(useCode ? { recoveryCode: value } : { password: value });
-      if (failure) setError(failure);
-    } catch (e) {
-      setError(messageFor(e));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const items = useQuery({ queryKey: vaultQueryKeys.items, queryFn: fetchItems });
+  const metas = useItemMetas(items.data?.items);
+  const now = useNow(30_000);
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
-      <p className="text-stone-600">Your vault is locked.</p>
-      {error && <Alert>{error}</Alert>}
-      {useCode ? (
-        <TextField
-          id="unlock-code"
-          label="Recovery code"
-          autoComplete="off"
-          spellCheck={false}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-        />
-      ) : (
-        <TextField
-          id="unlock-password"
-          label="Vault password"
-          type="password"
-          autoComplete="current-password"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-        />
-      )}
-      <Button type="submit" disabled={busy || value === ""}>
-        {busy ? "Unlocking…" : "Unlock"}
-      </Button>
-      <button
-        type="button"
-        className="self-start text-sm text-stone-600 underline underline-offset-4"
-        onClick={() => {
-          setUseCode(!useCode);
-          setValue("");
-          setError(null);
-        }}
+    <Page title="Your vault">
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-sm text-stone-600">
+          Your vault is unlocked on this device. It locks itself after 15 minutes without activity.
+        </p>
+        <Button variant="secondary" onClick={() => void vault.lock()}>
+          Lock now
+        </Button>
+      </div>
+      <Link
+        to="/vault/new"
+        className="self-start rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700"
       >
-        {useCode ? "Use the vault password instead" : "Use the recovery code instead"}
-      </button>
-    </form>
+        Lock something
+      </Link>
+
+      {items.isPending && <p className="text-stone-500">Loading…</p>}
+      {items.data?.items.length === 0 && <p className="text-stone-600">Nothing locked yet.</p>}
+      <ul className="flex flex-col divide-y divide-stone-200" aria-label="Your items">
+        {items.data?.items.map((item) => {
+          const meta = metas.data?.[item.id];
+          const unlockAt = new Date(item.unlockAt);
+          const left = timeLeft(now, unlockAt);
+          return (
+            <li key={item.id}>
+              <Link
+                to={`/vault/items/${item.id}`}
+                className="flex flex-col gap-0.5 py-3 hover:bg-stone-50"
+              >
+                <span className="font-medium">
+                  {meta ? meta.title : meta === null ? "Unreadable item" : "…"}
+                </span>
+                <span className="text-sm text-stone-600">
+                  {meta ? `${kindLabel[meta.kind]} · ` : ""}
+                  {left ? `Opens ${dateFormat.format(unlockAt)} (in ${left})` : "Ready to open"}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Page>
   );
 }

@@ -45,3 +45,7 @@ export function fromBase64(text: string): Bytes {
 export function wipe(...arrays: Uint8Array[]) {
   for (const array of arrays) array.fill(0);
 }
+
+export async function sha256(data: Uint8Array): Promise<Bytes> {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(data)));
+}

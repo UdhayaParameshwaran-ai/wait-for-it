@@ -28,14 +28,38 @@ const schema = z.object({
   SESSION_IDLE_DAYS: z.coerce.number().int().min(1).max(30).default(7),
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  // Object storage for encrypted files (MinIO locally).
+  STORAGE_ENDPOINT: z.url(),
+  STORAGE_REGION: z.string().default("us-east-1"),
+  STORAGE_BUCKET: z.string().min(3).default("wfi-items"),
+  STORAGE_ACCESS_KEY_ID: z.string().min(1),
+  STORAGE_SECRET_ACCESS_KEY: z.string().min(1),
+  // The public half of the escrow key; the private half lives only in the key service.
+  ESCROW_KEY_ID: z.string().min(1),
+  ESCROW_PUBLIC_KEY: z.base64().min(100),
+  VAULT_MAX_FILE_MB: z.coerce.number().positive().default(25),
+  VAULT_QUOTA_MB: z.coerce.number().positive().default(100),
+  // 0 is for end-to-end tests only, and refused in production.
+  LOCK_MIN_DAYS: z.coerce.number().int().min(0).default(1),
+  LOCK_MAX_DAYS: z.coerce.number().int().min(1).default(3650),
+  UPLOAD_LINK_MINUTES: z.coerce.number().int().min(5).max(120).default(30),
 });
 
 export function readConfig(source?: Record<string, string | undefined>) {
   const env = loadEnv(
-    schema.refine((e) => e.NODE_ENV !== "production" || e.APP_ORIGIN, {
-      message: "APP_ORIGIN is missing",
-      path: ["APP_ORIGIN"],
-    }),
+    schema
+      .refine((e) => e.NODE_ENV !== "production" || e.APP_ORIGIN, {
+        message: "APP_ORIGIN is missing",
+        path: ["APP_ORIGIN"],
+      })
+      .refine((e) => e.NODE_ENV !== "production" || e.LOCK_MIN_DAYS >= 1, {
+        message: "must be at least 1 in production",
+        path: ["LOCK_MIN_DAYS"],
+      })
+      .refine((e) => e.LOCK_MAX_DAYS >= e.LOCK_MIN_DAYS, {
+        message: "must be at least LOCK_MIN_DAYS",
+        path: ["LOCK_MAX_DAYS"],
+      }),
     source,
   );
   return {
@@ -57,6 +81,21 @@ export function readConfig(source?: Record<string, string | undefined>) {
       env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
         ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }
         : null,
+    storage: {
+      endpoint: env.STORAGE_ENDPOINT,
+      region: env.STORAGE_REGION,
+      bucket: env.STORAGE_BUCKET,
+      accessKeyId: env.STORAGE_ACCESS_KEY_ID,
+      secretAccessKey: env.STORAGE_SECRET_ACCESS_KEY,
+    },
+    escrow: { keyId: env.ESCROW_KEY_ID, publicKey: env.ESCROW_PUBLIC_KEY },
+    vault: {
+      maxFileBytes: Math.floor(env.VAULT_MAX_FILE_MB * 1024 * 1024),
+      quotaBytes: Math.floor(env.VAULT_QUOTA_MB * 1024 * 1024),
+      minLockDays: env.LOCK_MIN_DAYS,
+      maxLockDays: env.LOCK_MAX_DAYS,
+      uploadLinkMinutes: env.UPLOAD_LINK_MINUTES,
+    },
   };
 }
 

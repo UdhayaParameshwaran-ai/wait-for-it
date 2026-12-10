@@ -44,6 +44,9 @@ export async function seal(
   return concat(head, new Uint8Array(ciphertext));
 }
 
+/** The size of seal()'s output for a plaintext of n bytes. */
+export const sealedSize = (n: number) => HEADER_LENGTH + n + TAG_LENGTH;
+
 /** Reads a blob's header without decrypting it. */
 export function readHeader(blob: Uint8Array) {
   if (blob.length < HEADER_LENGTH + TAG_LENGTH || MAGIC.some((b, i) => blob[i] !== b)) {

@@ -1,4 +1,4 @@
-import { createDatabase, createLogger, systemClock } from "@wfi/server";
+import { createDatabase, createLogger, s3ObjectStore, systemClock } from "@wfi/server";
 import { readConfig } from "./config";
 import { createWorker } from "./worker";
 
@@ -14,6 +14,7 @@ const worker = createWorker({
   clock: systemClock,
   logger,
   config: { sessionIdleDays: config.sessionIdleDays },
+  storage: s3ObjectStore(config.storage),
 });
 
 process.on("unhandledRejection", (reason) => {

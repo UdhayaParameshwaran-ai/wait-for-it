@@ -1,4 +1,4 @@
-import { createDatabase, createLogger, systemClock } from "@wfi/server";
+import { createDatabase, createLogger, s3ObjectStore, systemClock } from "@wfi/server";
 import { buildApp } from "./app";
 import { readConfig } from "./config";
 import { openidGoogle } from "./modules/auth/google";
@@ -15,7 +15,10 @@ const mailer = smtpMailer({ url: config.smtpUrl, from: config.mailFrom });
 const google = config.google
   ? openidGoogle({ ...config.google, redirectUri: `${config.appOrigin}/v1/auth/google/callback` })
   : undefined;
-const app = buildApp({ config, logger, database, mailer, clock: systemClock, google });
+const storage = s3ObjectStore(config.storage);
+// Production buckets are made by infrastructure; locally, make one on first run.
+if (!config.isProduction) await storage.ensureBucket();
+const app = buildApp({ config, logger, database, mailer, storage, clock: systemClock, google });
 
 // A half-broken process is worse than a clean restart by the host.
 process.on("unhandledRejection", (reason) => {

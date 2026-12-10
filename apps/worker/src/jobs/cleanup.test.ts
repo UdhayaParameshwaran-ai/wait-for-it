@@ -1,5 +1,5 @@
 import { connectAs, startTestDatabase, type DatabaseUrls } from "@wfi/db/testing";
-import { createDatabase, createLogger, fixedClock } from "@wfi/server";
+import { createDatabase, createLogger, fixedClock, memoryObjectStore } from "@wfi/server";
 import { randomBytes, randomUUID } from "node:crypto";
 import { Writable } from "node:stream";
 import type pg from "pg";
@@ -44,6 +44,32 @@ async function addLink(expiresAt: Date) {
   return hash;
 }
 
+async function addUpload(userId: string, uploadExpiresAt: Date) {
+  const item = { id: randomUUID(), storageKey: randomUUID() };
+  await admin.query(
+    `insert into vault.items (id, user_id, status, size_bytes, storage_key, upload_expires_at)
+     values ($1, $2, 'uploading', 10, $3, $4)`,
+    [item.id, userId, item.storageKey, uploadExpiresAt],
+  );
+  return item;
+}
+
+const storage = memoryObjectStore();
+const logger = createLogger(
+  { level: "info", name: "test" },
+  new Writable({ write: (_c, _e, d) => d() }),
+);
+
+function runCleanup(db: ReturnType<typeof createDatabase>["db"]) {
+  return cleanup.run([], {
+    db,
+    logger,
+    storage,
+    clock: fixedClock(now),
+    config: { sessionIdleDays: 7 },
+  });
+}
+
 describe("cleanup job", () => {
   it("removes expired and idle sessions and expired sign-in links, keeping the rest", async () => {
     const userId = randomUUID();
@@ -58,16 +84,7 @@ describe("cleanup job", () => {
     const oldLink = await addLink(ago(1));
 
     const database = createDatabase({ url: urls.worker });
-    const logger = createLogger(
-      { level: "info", name: "test" },
-      new Writable({ write: (_c, _e, d) => d() }),
-    );
-    await cleanup.run([], {
-      db: database.db,
-      logger,
-      clock: fixedClock(now),
-      config: { sessionIdleDays: 7 },
-    });
+    await runCleanup(database.db);
     await database.close();
 
     const sessions = (
@@ -81,6 +98,28 @@ describe("cleanup job", () => {
     );
     expect(links).toContain(freshLink.toString("hex"));
     expect(links).not.toContain(oldLink.toString("hex"));
+  });
+
+  it("removes uploads that were never finished, file first, and keeps the rest", async () => {
+    const userId = randomUUID();
+    await admin.query("insert into account.users (id, email) values ($1, $2)", [
+      userId,
+      `${userId}@example.com`,
+    ]);
+    const stale = await addUpload(userId, ago(1));
+    const fresh = await addUpload(userId, ahead(60_000));
+    for (const item of [stale, fresh]) storage.objects.set(item.storageKey, new Uint8Array(10));
+    storage.objects.set("unrelated", new Uint8Array(1));
+
+    const database = createDatabase({ url: urls.worker });
+    await runCleanup(database.db);
+    await database.close();
+
+    const left = (
+      await admin.query("select id from vault.items where user_id = $1", [userId])
+    ).rows.map((r) => r.id);
+    expect(left).toEqual([fresh.id]);
+    expect([...storage.objects.keys()].sort()).toEqual([fresh.storageKey, "unrelated"].sort());
   });
 
   it("runs every hour", () => {

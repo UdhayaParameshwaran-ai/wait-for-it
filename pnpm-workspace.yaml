@@ -11,3 +11,9 @@ allowBuilds:
   cpu-features: false
   ssh2: false
   protobufjs: false
+
+# Apps that do not use a patched package (the worker and tlock-js) can still be deployed.
+# packages/crypto/src/patches.test.ts fails if a patch stops being applied.
+allowUnusedPatches: true
+patchedDependencies:
+  tlock-js@0.9.0: patches/tlock-js@0.9.0.patch

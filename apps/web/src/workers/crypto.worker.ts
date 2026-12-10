@@ -3,21 +3,46 @@
  * non-extractable key: nothing, including this worker, can read its bytes. It is
  * forgotten on lock, sign-out, idle timeout, or when the tab closes.
  */
+import type { CommitItemRequest, VaultItemDetail } from "@wfi/contracts";
 import {
+  createExport,
   createVault,
+  decodePayload,
+  drandQuicknet,
+  encodePayload,
+  fromBase64,
+  generatePassword,
+  importEscrowPublicKey,
   InvalidRecoveryCodeError,
+  lockItem,
+  openItem,
+  openItemMeta,
+  sealedSize,
+  sealItemMeta,
+  sha256,
+  toBase64,
   unlockWithPassword,
   unlockWithRecoveryCode,
   WrongPasswordError,
+  type ItemMeta,
+  type Payload,
   type WrappedVaultKeys,
 } from "@wfi/crypto";
 import * as Comlink from "comlink";
+import { fetchBeacon } from "../shared/crypto/drand";
 
 let masterKey: CryptoKey | null = null;
 /** M from a setup the server has not accepted yet. */
 let pendingKey: CryptoKey | null = null;
 
+const timeLock = drandQuicknet(fetchBeacon);
+
 export type UnlockResult = { ok: true } | { ok: false; message: string };
+
+function requireKey() {
+  if (!masterKey) throw new Error("The vault is locked.");
+  return masterKey;
+}
 
 async function attempt(open: () => Promise<CryptoKey>): Promise<UnlockResult> {
   try {
@@ -30,6 +55,14 @@ async function attempt(open: () => Promise<CryptoKey>): Promise<UnlockResult> {
     throw error;
   }
 }
+
+export type LockRequest = {
+  itemId: string;
+  payload: Payload;
+  meta: ItemMeta;
+  unlockAt: Date;
+  escrow: { keyId: string; publicKey: string };
+};
 
 const api = {
   async createVault(password: string) {
@@ -51,6 +84,84 @@ const api = {
   forget() {
     masterKey = null;
     pendingKey = null;
+  },
+
+  generatePassword: () => generatePassword({ length: 24 }),
+
+  /** The size the encrypted file will have, so space can be reserved before encrypting. */
+  encryptedSize: (payload: Payload) => sealedSize(encodePayload(payload).length),
+
+  /** Encrypts everything for one item. Returns the file to upload and the request that records the lock. */
+  async lock(request: LockRequest) {
+    const key = requireKey();
+    const locked = await lockItem({
+      masterKey: key,
+      itemId: request.itemId,
+      payload: encodePayload(request.payload),
+      unlockAt: request.unlockAt,
+      timeLock,
+      escrowPublicKey: await importEscrowPublicKey(request.escrow.publicKey),
+    });
+    const commit: CommitItemRequest = {
+      encryptedMeta: toBase64(await sealItemMeta(key, request.itemId, request.meta)),
+      userShareWrapped: locked.userShareWrapped,
+      contentSha256: toBase64(await sha256(locked.content)),
+      lock: {
+        scheme: "drand-quicknet",
+        round: locked.round,
+        unlockAt: request.unlockAt.toISOString(),
+        timeShareLocked: locked.timeShareLocked,
+      },
+      escrow: { keyId: request.escrow.keyId, timeShare: locked.escrowTimeShare },
+    };
+    return Comlink.transfer({ commit, content: locked.content }, [locked.content.buffer]);
+  },
+
+  /** Titles and kinds for the list. An item whose details cannot be read gets null. */
+  async readMetas(items: { id: string; encryptedMeta: string }[]) {
+    const key = requireKey();
+    const result: Record<string, ItemMeta | null> = {};
+    for (const item of items) {
+      try {
+        result[item.id] = await openItemMeta(key, item.id, fromBase64(item.encryptedMeta));
+      } catch {
+        result[item.id] = null;
+      }
+    }
+    return result;
+  },
+
+  /** Opens an item on or after its date, using the public drand beacon for its round. */
+  async open(item: VaultItemDetail, content: Uint8Array): Promise<Payload> {
+    const timeShare = await timeLock.unlock(
+      item.timeShare.round,
+      item.timeShare.locked,
+      new Date(),
+    );
+    const plain = await openItem({
+      masterKey: requireKey(),
+      itemId: item.id,
+      userShareWrapped: item.userShareWrapped,
+      timeShare,
+      content,
+    });
+    return decodePayload(plain);
+  },
+
+  /** An export file: opens without us, with the vault password or recovery code, on its date. */
+  buildExport(item: VaultItemDetail, vault: WrappedVaultKeys, content: Uint8Array) {
+    const file = createExport({
+      itemId: item.id,
+      vault,
+      locked: {
+        round: item.timeShare.round,
+        timeShareLocked: item.timeShare.locked,
+        userShareWrapped: item.userShareWrapped,
+        content,
+      },
+      timeLock,
+    });
+    return JSON.stringify(file, null, 2);
   },
 };
 

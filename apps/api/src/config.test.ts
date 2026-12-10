@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { readConfig } from "./config";
 
-const base = { DATABASE_URL: "postgres://api:pw@localhost:5432/waitforit" };
+const base = {
+  DATABASE_URL: "postgres://api:pw@localhost:5432/waitforit",
+  STORAGE_ENDPOINT: "http://127.0.0.1:9000",
+  STORAGE_ACCESS_KEY_ID: "key",
+  STORAGE_SECRET_ACCESS_KEY: "secret",
+  ESCROW_KEY_ID: "dev-1",
+  ESCROW_PUBLIC_KEY: "A".repeat(392),
+};
 
 describe("readConfig", () => {
   it("uses safe defaults for optional settings", () => {
@@ -21,7 +28,54 @@ describe("readConfig", () => {
       sessionMaxAgeDays: 30,
       sessionIdleDays: 7,
       google: null,
+      storage: { endpoint: "http://127.0.0.1:9000", region: "us-east-1", bucket: "wfi-items" },
+      escrow: { keyId: "dev-1" },
+      vault: {
+        maxFileBytes: 25 * 1024 * 1024,
+        quotaBytes: 100 * 1024 * 1024,
+        minLockDays: 1,
+        maxLockDays: 3650,
+        uploadLinkMinutes: 30,
+      },
     });
+  });
+
+  it("lets the vault limits change without code", () => {
+    const { vault } = readConfig({
+      ...base,
+      VAULT_MAX_FILE_MB: "5",
+      VAULT_QUOTA_MB: "50",
+      LOCK_MIN_DAYS: "2",
+      LOCK_MAX_DAYS: "30",
+    });
+    expect(vault).toMatchObject({
+      maxFileBytes: 5 * 1024 * 1024,
+      quotaBytes: 50 * 1024 * 1024,
+      minLockDays: 2,
+      maxLockDays: 30,
+    });
+    expect(() => readConfig({ ...base, LOCK_MIN_DAYS: "40", LOCK_MAX_DAYS: "30" })).toThrow(
+      /LOCK_MAX_DAYS/,
+    );
+  });
+
+  it("allows locks shorter than a day only outside production, for end-to-end tests", () => {
+    expect(readConfig({ ...base, LOCK_MIN_DAYS: "0" }).vault.minLockDays).toBe(0);
+    expect(() =>
+      readConfig({
+        ...base,
+        NODE_ENV: "production",
+        APP_ORIGIN: "https://x.example",
+        LOCK_MIN_DAYS: "0",
+      }),
+    ).toThrow(/LOCK_MIN_DAYS/);
+  });
+
+  it("requires storage and the escrow public key", () => {
+    const { ESCROW_PUBLIC_KEY: _key, ...withoutKey } = base;
+    expect(() => readConfig(withoutKey)).toThrow(/ESCROW_PUBLIC_KEY/);
+    const { STORAGE_ENDPOINT: _endpoint, ...withoutStorage } = base;
+    expect(() => readConfig(withoutStorage)).toThrow(/STORAGE_ENDPOINT/);
   });
 
   it("requires the app origin in production", () => {

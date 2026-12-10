@@ -10,6 +10,8 @@ export const AuditAction = {
   VaultPasswordChanged: "vault.password_changed",
   VaultPasswordRejected: "vault.password_rejected",
   RecoveryChecked: "vault.recovery_checked",
+  ItemLocked: "vault.item_locked",
+  ItemDownloaded: "vault.item_downloaded",
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 

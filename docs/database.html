@@ -155,7 +155,7 @@
   <tr><td>audit.events</td><td>Insert only</td><td>Insert; delete only past the retention period</td></tr>
   <tr><td>ops.checks</td><td>Read</td><td>Read and write</td></tr>
 </table></div>
-<div class="why"><strong>Why separate roles:</strong> the spare time keys are the most sensitive thing we hold. Because the API can write them but never read them, even a complete takeover of the API cannot pull them out. The audit log cannot be edited by the app, so it stays trustworthy.</div>
+<div class="why"><strong>Why separate roles:</strong> the spare time keys are the most sensitive thing we hold. Because the API can write them but never read them, even a complete takeover of the API cannot pull them out. The audit log cannot be edited by the app, so it stays trustworthy. Within "read and write", each role is granted only what its code uses so far: for example the API cannot delete vault items or change a lock; removing items is the worker's job.</div>
 <div class="why"><strong>Why schemas instead of separate databases:</strong> one database keeps transactions, backups and operations simple, while schemas and roles still give clear borders. The escrow schema is also dumped and backed up separately (architecture section 14).</div>
 
 <!-- 4 -->
@@ -249,7 +249,7 @@
   <tr><td><code>unlock_notified_at</code></td><td><code>timestamptz</code> null</td><td>Makes the unlock email send once</td></tr>
   <tr><td><code>created_at</code>, <code>updated_at</code></td><td><code>timestamptz</code></td><td></td></tr>
 </table></div>
-<p><strong>Constraints:</strong> <code>status = 'uploading'</code> requires <code>upload_expires_at</code>; <code>status = 'locked'</code> requires <code>lock_id</code>.<br>
+<p><strong>Constraints:</strong> <code>status = 'uploading'</code> requires <code>upload_expires_at</code>; <code>status = 'locked'</code> requires <code>lock_id</code>, <code>encrypted_meta</code>, <code>wrapped_user_share</code> and <code>content_sha256</code>, so a locked item is always complete.<br>
 <strong>Indexes:</strong> (<code>user_id</code>, <code>created_at desc</code>) for the list; (<code>upload_expires_at</code>) where <code>status = 'uploading'</code> for clean-up.</p>
 <div class="why"><strong>Why the title and kind are encrypted:</strong> the server never needs them. If the database leaked, an attacker would see that a user has three items of certain sizes, not that one is called "Instagram password". The cost: the list shows titles only after the vault password is entered.</div>
 <div class="why"><strong>Why the lock is in another table:</strong> notes are locked the same way. Keeping the lock in one shared table means one set of columns, one piece of code and one place for escrow to point to. See <a href="#timelock">section 6</a>.</div>
@@ -266,7 +266,7 @@
   <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
   <tr><td><code>id</code></td><td><code>uuid</code> PK</td><td></td></tr>
   <tr><td><code>format_version</code></td><td><code>smallint</code></td><td>Which encryption scheme was used, so it can change later without breaking old locks</td></tr>
-  <tr><td><code>tlock_time_share</code></td><td><code>bytea</code></td><td>T, locked to the drand round</td></tr>
+  <tr><td><code>tlock_time_share</code></td><td><code>text</code></td><td>T, locked to the drand round. Stored as tlock's own armored text, exactly as the opener reads it</td></tr>
   <tr><td><code>drand_chain</code></td><td><code>text</code></td><td>Which drand network; its details are in configuration</td></tr>
   <tr><td><code>drand_round</code></td><td><code>bigint</code></td><td>The round that opens T</td></tr>
   <tr><td><code>unlock_at</code></td><td><code>timestamptz</code></td><td>The same moment as a time</td></tr>

@@ -5,6 +5,7 @@ export * from "./escrow";
 export * from "./export";
 export * from "./format";
 export * from "./item";
+export * from "./item-meta";
 export * from "./kdf";
 export * from "./keys";
 export * from "./passwords";

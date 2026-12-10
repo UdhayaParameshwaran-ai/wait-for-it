@@ -1,37 +1,24 @@
 import { ErrorCode } from "@wfi/contracts";
-import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
-import { dbTestApp, requestAs, signInAs, superuserQuery } from "../../test/helpers";
+import {
+  b64,
+  dbTestApp,
+  requestAs,
+  signInAs,
+  signInWithVault,
+  superuserQuery,
+  vaultSetupBody,
+} from "../../test/helpers";
 
 const DAY = 24 * 60 * 60 * 1000;
-const b64 = (bytes: number) => randomBytes(bytes).toString("base64");
-const kdfParams = { memoryKib: 65_536, iterations: 3, parallelism: 1 };
-
-function setupBody(proof = b64(32)) {
-  return {
-    kdfAlgorithm: "argon2id",
-    kdfParams,
-    kdfSalt: b64(16),
-    masterKeyByPassword: b64(60),
-    masterKeyByRecovery: b64(60),
-    passwordProof: proof,
-  };
-}
-
+const kdfParams = vaultSetupBody().kdfParams;
 let ctx: ReturnType<typeof dbTestApp>;
 afterEach(async () => {
   await ctx?.app.close();
 });
 
-async function userWithVault() {
-  const user = await signInAs(ctx);
-  const send = requestAs(ctx, user.cookie);
-  const proof = b64(32);
-  const body = setupBody(proof);
-  const res = await send("POST", "/v1/vault/setup", body);
-  if (res.statusCode !== 201) throw new Error(`setup failed: ${res.statusCode} ${res.body}`);
-  return { ...user, send, proof, body };
-}
+const userWithVault = () => signInWithVault(ctx);
+const setupBody = vaultSetupBody;
 
 function changeBody(currentProof: string, keyVersion: number, newPasswordProof = b64(32)) {
   return {
