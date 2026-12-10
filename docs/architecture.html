@@ -265,12 +265,17 @@
 ├── packages/
 │   ├── crypto/              lock, unlock, export format, test vectors
 │   ├── contracts/           zod schemas and API types shared by all apps
+│   ├── server/              shared by api and worker: settings loader, logger,
+│   │                        AppError, clock, ids, database pool, queue names
+│   ├── db/                  Drizzle schema, SQL migrations, migration runner,
+│   │                        test database helper
 │   ├── ui/                  shared React components and design tokens
-│   └── config/              eslint, tsconfig, prettier presets
+│   └── config/              tsconfig presets (eslint and prettier live at the root)
 ├── tools/
 │   └── opener/              CLI that opens an exported item on its date
 ├── infra/
-│   ├── docker/              Dockerfiles
+│   ├── Dockerfile           one image recipe for api and worker
+│   ├── postgres/init.sql    local database roles
 │   ├── compose.yaml         local: postgres, minio, mailpit
 │   └── deploy/              host configuration
 ├── docs/
@@ -304,15 +309,11 @@
 <pre><code>apps/api/src/
 ├── main.ts                  start server, crash handlers
 ├── app.ts                   build Fastify, register plugins and modules
-├── config/env.ts            zod-validated settings; only file reading process.env
-├── plugins/                 request id, session, rate limit, security headers,
-│                            CORS, error handler, OpenAPI docs
-├── lib/                     logger, AppError, clock, ids, transactions
-├── db/
-│   ├── schema/              Drizzle table definitions per module
-│   ├── migrations/          generated SQL, reviewed and committed
-│   └── client.ts
-└── modules/
+├── config.ts                zod-validated settings, read through loadEnv
+├── plugins/                 request id, origin check, rate limit, security
+│                            headers, CORS, error handler
+├── test/                    shared test database setup and helpers
+└── modules/                 one folder per module
     └── vault/
         ├── vault.routes.ts      HTTP only: parse, call service, reply
         ├── vault.service.ts     rules and transactions

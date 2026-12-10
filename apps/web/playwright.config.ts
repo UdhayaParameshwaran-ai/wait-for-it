@@ -1,0 +1,28 @@
+import { defineConfig } from "@playwright/test";
+
+/**
+ * End-to-end tests run against the real stack. Before running:
+ *   docker compose -f infra/compose.yaml up -d && pnpm db:migrate
+ * The API and web dev servers are started here (or reused if already running).
+ */
+export default defineConfig({
+  testDir: "./e2e",
+  fullyParallel: false,
+  retries: process.env["CI"] ? 1 : 0,
+  reporter: "list",
+  use: {
+    baseURL: "http://localhost:5173",
+    // Locally, use the installed Chrome; CI installs Playwright's Chromium.
+    channel: process.env["CI"] ? undefined : "chrome",
+    trace: "retain-on-failure",
+  },
+  webServer: [
+    {
+      command: "pnpm --filter @wfi/api dev",
+      url: "http://127.0.0.1:3000/health/ready",
+      reuseExistingServer: !process.env["CI"],
+      cwd: "../..",
+    },
+    { command: "pnpm dev", url: "http://localhost:5173", reuseExistingServer: !process.env["CI"] },
+  ],
+});

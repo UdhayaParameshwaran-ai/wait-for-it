@@ -5,6 +5,7 @@ import { RateLimitedError } from "@wfi/server";
 import type { FastifyInstance } from "fastify";
 
 export type SecurityOptions = {
+  appOrigin: string;
   corsOrigins: string[];
   rateLimitPerMinute: number;
 };
@@ -15,7 +16,8 @@ export function registerSecurity(app: FastifyInstance, options: SecurityOptions)
     hsts: { maxAge: 63_072_000, includeSubDomains: true, preload: true },
   });
   app.register(cors, {
-    origin: options.corsOrigins,
+    // Our own web app, plus any extra origins (such as a separate admin app).
+    origin: [options.appOrigin, ...options.corsOrigins],
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
   });

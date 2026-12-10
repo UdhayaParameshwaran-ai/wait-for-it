@@ -2,7 +2,7 @@ import { ErrorCode, problemSchema } from "@wfi/contracts";
 import { ConflictError } from "@wfi/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { testApp } from "./test-helpers";
+import { testApp } from "./test/helpers";
 
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 let app: ReturnType<typeof testApp>;
@@ -108,7 +108,9 @@ describe("errors use RFC 9457 problem responses", () => {
 
 describe("health", () => {
   it("reports live without touching the database", async () => {
-    app = testApp({ database: { ping: async () => Promise.reject(new Error("down")) } });
+    app = testApp({
+      database: { db: undefined as never, ping: async () => Promise.reject(new Error("down")) },
+    });
     const res = await app.inject({ method: "GET", url: "/health/live" });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ status: "ok" });
@@ -122,7 +124,9 @@ describe("health", () => {
   });
 
   it("reports unavailable when the database does not answer", async () => {
-    app = testApp({ database: { ping: async () => Promise.reject(new Error("down")) } });
+    app = testApp({
+      database: { db: undefined as never, ping: async () => Promise.reject(new Error("down")) },
+    });
     const res = await app.inject({ method: "GET", url: "/health/ready" });
     expect(res.statusCode).toBe(503);
     expect(res.json()).toMatchObject({ code: ErrorCode.ServiceUnavailable });
@@ -155,7 +159,7 @@ describe("security", () => {
   });
 
   it("limits requests per client", async () => {
-    app = testApp({ config: { isProduction: false, corsOrigins: [], rateLimitPerMinute: 2 } });
+    app = testApp({ config: { rateLimitPerMinute: 2 } });
     app.register(async (scoped) => {
       scoped.get("/limited", async () => ({ ok: true }));
     });
@@ -167,7 +171,7 @@ describe("security", () => {
   });
 
   it("never rate-limits health checks", async () => {
-    app = testApp({ config: { isProduction: false, corsOrigins: [], rateLimitPerMinute: 1 } });
+    app = testApp({ config: { rateLimitPerMinute: 1 } });
     await app.inject({ method: "GET", url: "/health/live" });
     const res = await app.inject({ method: "GET", url: "/health/live" });
     expect(res.statusCode).toBe(200);

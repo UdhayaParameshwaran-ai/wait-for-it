@@ -1,6 +1,8 @@
+import cookie from "@fastify/cookie";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
-import type { Logger } from "@wfi/server";
+import type { Db } from "@wfi/db";
+import type { Clock, Logger } from "@wfi/server";
 import Fastify, { type FastifyBaseLogger } from "fastify";
 import {
   jsonSchemaTransform,
@@ -8,21 +10,38 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from "fastify-type-provider-zod";
-import { healthRoutes, type HealthDeps } from "./modules/health/health.routes";
+import { authRoutes } from "./modules/auth/auth.routes";
+import { createAuthService } from "./modules/auth/auth.service";
+import type { GoogleSignIn } from "./modules/auth/google";
+import { googleRoutes } from "./modules/auth/google.routes";
+import { healthRoutes } from "./modules/health/health.routes";
+import type { Mailer } from "./modules/notifications/mailer";
+import { accountsRoutes } from "./modules/accounts/accounts.routes";
+import { createAccountsService } from "./modules/accounts/accounts.service";
 import { registerErrorHandler } from "./plugins/error-handler";
+import { registerOriginCheck } from "./plugins/origin-check";
 import { generateRequestId, registerRequestId } from "./plugins/request-id";
 import { registerSecurity } from "./plugins/security";
 
 export type AppConfig = {
   isProduction: boolean;
+  /** The web app's origin: used in emailed links and allowed by the origin check. */
+  appOrigin: string;
   corsOrigins: string[];
   rateLimitPerMinute: number;
+  signInLinkMinutes: number;
+  sessionMaxAgeDays: number;
+  sessionIdleDays: number;
 };
 
 export type AppDeps = {
   config: AppConfig;
   logger: Logger;
-  database: HealthDeps;
+  database: { db: Db; ping(): Promise<void> };
+  mailer: Mailer;
+  clock: Clock;
+  /** Absent when Google sign-in is not configured. */
+  google?: GoogleSignIn;
 };
 
 export function buildApp(deps: AppDeps) {
@@ -54,6 +73,9 @@ export function buildApp(deps: AppDeps) {
   });
 
   registerSecurity(app, deps.config);
+  registerOriginCheck(app, [deps.config.appOrigin, ...deps.config.corsOrigins]);
+  app.register(cookie);
+  app.decorateRequest("auth", null);
 
   if (!deps.config.isProduction) {
     app.register(swagger, {
@@ -64,6 +86,19 @@ export function buildApp(deps: AppDeps) {
   }
 
   app.register(healthRoutes(deps.database));
+
+  const auth = createAuthService({
+    db: deps.database.db,
+    clock: deps.clock,
+    mailer: deps.mailer,
+    logger: deps.logger,
+    config: deps.config,
+  });
+  app.register(authRoutes(auth, { googleEnabled: deps.google !== undefined }));
+  app.register(googleRoutes(auth, deps.google, deps.config.appOrigin));
+
+  const accounts = createAccountsService({ db: deps.database.db, clock: deps.clock });
+  app.register(accountsRoutes(auth, accounts));
 
   return app;
 }

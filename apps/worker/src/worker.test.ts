@@ -1,27 +1,19 @@
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
-import { createLogger, queueNames } from "@wfi/server";
+import { startTestDatabase } from "@wfi/db/testing";
+import { createDatabase, createLogger, systemClock } from "@wfi/server";
 import { Writable } from "node:stream";
-import { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createWorker, type Worker } from "./worker";
 
 describe("worker", () => {
-  let container: StartedPostgreSqlContainer;
+  let database: ReturnType<typeof createDatabase>;
+  let stopDatabase: () => Promise<unknown>;
   let worker: Worker;
   const lines: string[] = [];
 
   beforeAll(async () => {
-    container = await new PostgreSqlContainer("postgres:18-alpine").start();
-    // Stands in for the migration runner, which owns the queue tables.
-    const installer = new PgBoss({
-      connectionString: container.getConnectionUri(),
-      schema: "pgboss",
-      supervise: false,
-      schedule: false,
-    });
-    await installer.start();
-    for (const name of queueNames) await installer.createQueue(name);
-    await installer.stop({ graceful: false });
+    const test = await startTestDatabase();
+    stopDatabase = test.stop;
+    database = createDatabase({ url: test.urls.worker });
     const stream = new Writable({
       write(chunk, _e, done) {
         lines.push(chunk.toString());
@@ -29,7 +21,10 @@ describe("worker", () => {
       },
     });
     worker = createWorker({
-      databaseUrl: container.getConnectionUri(),
+      databaseUrl: test.urls.worker,
+      db: database.db,
+      clock: systemClock,
+      config: { sessionIdleDays: 7 },
       logger: createLogger({ level: "info", name: "worker-test" }, stream),
       pollingIntervalSeconds: 0.5,
     });
@@ -38,7 +33,8 @@ describe("worker", () => {
 
   afterAll(async () => {
     await worker?.stop();
-    await container?.stop();
+    await database?.close();
+    await stopDatabase?.();
   });
 
   it("runs a queued heartbeat job", async () => {
@@ -51,8 +47,9 @@ describe("worker", () => {
       .toBe(true);
   });
 
-  it("schedules the heartbeat every minute", async () => {
+  it("schedules the heartbeat every minute and clean-up every hour", async () => {
     const schedules = await worker.boss.getSchedules();
     expect(schedules.map((s) => [s.name, s.cron])).toContainEqual(["heartbeat", "* * * * *"]);
+    expect(schedules.map((s) => [s.name, s.cron])).toContainEqual(["cleanup", "0 * * * *"]);
   });
 });

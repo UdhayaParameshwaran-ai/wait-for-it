@@ -1,10 +1,20 @@
-import { createLogger } from "@wfi/server";
+import { createDatabase, createLogger, systemClock } from "@wfi/server";
 import { readConfig } from "./config";
 import { createWorker } from "./worker";
 
 const config = readConfig();
 const logger = createLogger({ level: config.logLevel, name: "worker" });
-const worker = createWorker({ databaseUrl: config.databaseUrl, logger });
+const database = createDatabase({
+  url: config.databaseUrl,
+  onError: (error) => logger.warn({ err: error }, "database connection lost"),
+});
+const worker = createWorker({
+  databaseUrl: config.databaseUrl,
+  db: database.db,
+  clock: systemClock,
+  logger,
+  config: { sessionIdleDays: config.sessionIdleDays },
+});
 
 process.on("unhandledRejection", (reason) => {
   logger.fatal({ err: reason }, "unhandled rejection");
@@ -22,6 +32,7 @@ async function shutdown(signal: string) {
   logger.info({ signal }, "shutting down");
   try {
     await worker.stop();
+    await database.close();
     process.exit(0);
   } catch (error) {
     logger.error({ err: error }, "shutdown failed");

@@ -1,23 +1,25 @@
-import { healthSchema } from "@wfi/contracts";
-import { useQuery } from "@tanstack/react-query";
-import { apiRequest } from "../../shared/api/client";
+import { Link } from "react-router";
+import { useMe } from "../../shared/hooks/use-me";
+import { Page } from "../../shared/ui/page";
 
-/** Placeholder until the real home page; shows that web and API are connected. */
+/** Placeholder until the real home page. */
 export function HomePage() {
-  const health = useQuery({
-    queryKey: ["health"],
-    queryFn: ({ signal }) => apiRequest("/health/ready", { schema: healthSchema, signal }),
-  });
-
-  const status = health.isPending ? "checking…" : health.isSuccess ? "connected" : "not reachable";
-
+  const me = useMe();
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 p-6">
-      <h1 className="text-3xl font-semibold tracking-tight">Wait For It</h1>
-      <p className="text-stone-600">Lock things away until the time is right.</p>
-      <p className="text-sm text-stone-500" role="status">
-        Service: {status}
+    <Page title="Lock things away until the time is right">
+      <p className="text-stone-600">
+        Passwords, notes and small files that can't be opened early, not even by you.
       </p>
-    </main>
+      {me.isSuccess &&
+        (me.data ? (
+          <Link to="/account" className="font-medium underline underline-offset-4">
+            Your account
+          </Link>
+        ) : (
+          <Link to="/sign-in" className="font-medium underline underline-offset-4">
+            Sign in
+          </Link>
+        ))}
+    </Page>
   );
 }

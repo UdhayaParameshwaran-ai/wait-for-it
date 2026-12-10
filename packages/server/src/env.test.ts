@@ -25,4 +25,12 @@ describe("loadEnv", () => {
     expect(message).not.toContain("abc");
     expect(message).not.toContain("hunter2");
   });
+
+  it("treats an empty setting as not set", () => {
+    const schema = z.object({
+      OPTIONAL: z.string().min(1).optional(),
+      WITH_DEFAULT: z.string().default("x"),
+    });
+    expect(loadEnv(schema, { OPTIONAL: "", WITH_DEFAULT: "" })).toEqual({ WITH_DEFAULT: "x" });
+  });
 });

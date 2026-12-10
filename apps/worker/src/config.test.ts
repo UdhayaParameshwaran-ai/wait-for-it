@@ -7,6 +7,7 @@ describe("readConfig", () => {
     expect(config).toEqual({
       databaseUrl: "postgres://w:p@localhost:5432/waitforit",
       logLevel: "info",
+      sessionIdleDays: 7,
     });
   });
 

@@ -31,6 +31,7 @@ docker compose -f infra/compose.yaml up -d   # PostgreSQL, MinIO, Mailpit
 
 cp apps/api/.env.example apps/api/.env
 cp apps/worker/.env.example apps/worker/.env
+cp packages/db/.env.example packages/db/.env
 
 pnpm db:migrate   # creates job queues and tables, as the migrator role
 pnpm dev          # api on :3000, web on :5173, worker
@@ -55,7 +56,31 @@ pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
 Tests that touch the database start their own PostgreSQL in Docker, so Docker must be running.
-CI runs the same commands, builds both images and scans for secrets.
+
+End-to-end tests drive Chrome through the real stack. With the local services up and migrated:
+
+```sh
+pnpm --filter @wfi/web test:e2e   # starts the api and web dev servers if they aren't running
+```
+
+CI runs all of these, builds both images and scans for secrets.
+
+## Database changes
+
+Edit the tables in `packages/db/src/schema`, then generate a migration and review the SQL:
+
+```sh
+pnpm --filter @wfi/db db:generate --name=what_changed
+```
+
+Grants, triggers and other hand-written SQL go in a custom migration
+(`db:generate --custom --name=...`). Write the database test first (see CONTRIBUTING).
+
+## Google sign-in
+
+Optional. Create an OAuth client (type "Web application") in Google Cloud, add
+`http://localhost:5173/v1/auth/google/callback` as a redirect URI, and set
+`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `apps/api/.env`.
 
 ## Database roles
 

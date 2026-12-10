@@ -1,0 +1,31 @@
+import { auditEvents, type Executor } from "@wfi/db";
+import { newId } from "@wfi/server";
+
+/** Every action the audit log knows. Add new ones here; never pass free text. */
+export const AuditAction = {
+  SignedIn: "auth.signed_in",
+  SignedOut: "auth.signed_out",
+  SignedOutEverywhere: "auth.signed_out_everywhere",
+  VaultSetUp: "vault.set_up",
+  VaultPasswordChanged: "vault.password_changed",
+  VaultPasswordRejected: "vault.password_rejected",
+  RecoveryChecked: "vault.recovery_checked",
+} as const;
+export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
+
+export type AuditEvent = {
+  occurredAt: Date;
+  actorType: "user" | "owner" | "system" | "ai" | "anonymous";
+  actorId?: string;
+  action: AuditAction;
+  targetType?: string;
+  targetId?: string;
+  outcome: "success" | "denied" | "failed";
+  requestId?: string;
+  /** Small context. Never secrets, keys or emails. */
+  details?: Record<string, string | number | boolean>;
+};
+
+export async function recordAudit(db: Executor, event: AuditEvent) {
+  await db.insert(auditEvents).values({ id: newId(), ...event, details: event.details ?? {} });
+}

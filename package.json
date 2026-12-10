@@ -14,7 +14,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "db:migrate": "pnpm --filter @wfi/api db:migrate"
+    "db:migrate": "pnpm --filter @wfi/db db:migrate"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

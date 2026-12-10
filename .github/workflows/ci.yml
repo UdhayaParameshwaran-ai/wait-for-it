@@ -31,6 +31,31 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: docker compose -f infra/compose.yaml up -d --wait
+      - run: cp packages/db/.env.example packages/db/.env && cp apps/api/.env.example apps/api/.env
+      - run: pnpm db:migrate
+      - run: pnpm --filter @wfi/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @wfi/web test:e2e
+        env:
+          CI: "true"
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: apps/web/test-results
+          retention-days: 7
+
   images:
     runs-on: ubuntu-latest
     timeout-minutes: 20

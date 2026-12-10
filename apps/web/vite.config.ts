@@ -48,5 +48,5 @@ export default defineConfig({
     proxy: { "/v1": API, "/health": API },
   },
   build: { sourcemap: true },
-  test: { environment: "jsdom" },
+  test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
 });

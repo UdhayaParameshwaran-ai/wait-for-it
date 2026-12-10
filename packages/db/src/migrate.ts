@@ -23,7 +23,7 @@ export type MigrateOptions = {
 export async function migrateDatabase(options: MigrateOptions): Promise<void> {
   const { logger } = options;
   const migrationsFolder =
-    options.migrationsFolder ?? fileURLToPath(new URL("./migrations", import.meta.url));
+    options.migrationsFolder ?? fileURLToPath(new URL("../migrations", import.meta.url));
   const database = createDatabase({ url: options.url, maxConnections: 2 });
 
   try {
