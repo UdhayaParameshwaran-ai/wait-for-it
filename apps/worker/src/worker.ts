@@ -1,0 +1,54 @@
+import type { Logger } from "@wfi/server";
+import { PgBoss } from "pg-boss";
+import { jobs as allJobs } from "./jobs";
+import type { JobDefinition } from "./jobs/types";
+
+export type WorkerOptions = {
+  databaseUrl: string;
+  logger: Logger;
+  jobs?: JobDefinition[];
+  pollingIntervalSeconds?: number;
+};
+
+export type Worker = {
+  boss: PgBoss;
+  start(): Promise<void>;
+  stop(): Promise<void>;
+};
+
+export function createWorker(options: WorkerOptions): Worker {
+  const { logger } = options;
+  const jobs = options.jobs ?? allJobs;
+  // The queue tables and queues are created by migrations (pnpm db:migrate); the
+  // worker role may use them but not change them.
+  const boss = new PgBoss({
+    connectionString: options.databaseUrl,
+    schema: "pgboss",
+    migrate: false,
+  });
+
+  boss.on("error", (error) => logger.error({ err: error }, "job queue error"));
+
+  return {
+    boss,
+    async start() {
+      await boss.start();
+      for (const job of jobs) {
+        await boss.work(
+          job.name,
+          { pollingIntervalSeconds: options.pollingIntervalSeconds ?? 2 },
+          async (batch) => {
+            const jobLogger = logger.child({ job: job.name });
+            await job.run(batch, { logger: jobLogger });
+          },
+        );
+        if (job.cron) await boss.schedule(job.name, job.cron);
+      }
+      logger.info({ jobs: jobs.map((j) => j.name) }, "worker started");
+    },
+    async stop() {
+      // Lets running jobs finish before closing.
+      await boss.stop({ graceful: true, timeout: 10_000 });
+    },
+  };
+}

@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - packages/*
+  - tools/*
+
+# Install scripts run only for packages listed as true here.
+allowBuilds:
+  # Checks its platform binary; used by tsup, tsx and Vite.
+  esbuild: true
+  # Optional native speed-ups pulled in by Testcontainers; not needed.
+  cpu-features: false
+  ssh2: false
+  protobufjs: false

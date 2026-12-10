@@ -1,0 +1,4 @@
+{
+  "extends": "@wfi/config/tsconfig.node.json",
+  "include": ["src"]
+}
