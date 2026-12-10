@@ -1,0 +1,24 @@
+{
+  "name": "@wfi/opener",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "wfi-open": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@wfi/crypto": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@wfi/config": "workspace:*",
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.15",
+    "vitest": "^5.1.2"
+  }
+}

@@ -84,7 +84,7 @@ export default tseslint.config(
   },
   {
     // CLI tools may print to the console.
-    files: ["tools/**"],
+    files: ["tools/**", "**/scripts/**"],
     rules: { "no-console": "off" },
   },
   prettier,

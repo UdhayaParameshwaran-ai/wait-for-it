@@ -1,0 +1,24 @@
+{
+  "format": "wait-for-it-export",
+  "version": 1,
+  "itemId": "0193a000-0000-7000-8000-00000000f107",
+  "vault": {
+    "kdfAlgorithm": "argon2id",
+    "kdfParams": {
+      "memoryKib": 19456,
+      "iterations": 2,
+      "parallelism": 1
+    },
+    "kdfSalt": "pIwTAqa/BlY8u02g2hRteg==",
+    "masterKeyByPassword": "V0ZJAQEB9fmGN9r8tKJy82Zdo0d/+OSGARkvN4+Heq8lj2Ijvms/l9W7ALUtcyvCjBuAB3S9lTqjJFvvtcLdAwae",
+    "masterKeyByRecovery": "V0ZJAQIByCqmENgnO0clv2OB6qv5T1JKErr63j141JjBcNONpbsTKJLSviCWkLDjbBDIiLWNESRQhMFTs/lFQ/Id"
+  },
+  "userShareWrapped": "V0ZJAQMBbRhTdZib5mr1re/weqlBs5upBlt8tFue3TJHkNoTOi7KQZcedlM+3+O3kpLyA1xRDBDdxs/qgS7WV8vm",
+  "timeShare": {
+    "scheme": "drand-quicknet",
+    "round": 34426612,
+    "opensAt": "2026-12-01T00:00:00.000Z",
+    "locked": "-----BEGIN AGE ENCRYPTED FILE-----\nYWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHRsb2NrIDM0NDI2NjEyIDUyZGI5YmE3\nMGUwY2MwZjZlYWY3ODAzZGQwNzQ0N2ExZjU0Nzc3MzVmZDNmNjYxNzkyYmE5NDYw\nMGM4NGU5NzEKbzVNUjl2ZmlscDBJZWFOQWtFUzRla0Fhc3RjQUVuRFNFYXdBQmdD\nVi9tNnZNOUo5THc2VTNNaVowWGZBek1CRQpHWGoyUVE3cG1kQ1NFZUlSZXhXWnJP\nVmg1SFgyQ1dQNmlDWDhKeUhNd09mOHZ5RzFNRVZOMVRVRHhTOGUxNkVRCjZJL05l\nV3FFamtLZE95Qjl5V3AxcUZXYUc4UG9OVWNLVndwd1RiQUlrNkEKLS0tIElPQ2M3\nWEdYdHpOMS9iUk1MZFRWbERNQkFnekU4MUIvT0locW50MDFYaWMK9yWptNE+FmMI\npSie7DJf4IO3PGlORRIQ8SE89ykgAfGmyDIfMu54VvJ9jAYbc437Td3LLdkuAegl\nA8wzLI8D/A==\n-----END AGE ENCRYPTED FILE-----\n"
+  },
+  "content": "V0ZJAQQBZ2k95935nr5PpgdAMxcjc81/1yC/gZgeaj4XuTzS8K1pLPWMgpCaaU43bElVnWrFUySXAfYWhHPrw63fVbkVQ0KIdO0ZZ0xCacc9IJZoyYI76bHVfD07BKT6B+22sMQ/FdphnHIh"
+}

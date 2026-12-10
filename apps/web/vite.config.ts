@@ -14,7 +14,8 @@ const baseHeaders = {
 // The strict policy production uses. Hosting must send the same header.
 const strictCsp = [
   "default-src 'self'",
-  "script-src 'self'",
+  // hash-wasm runs Argon2id as WebAssembly, which needs wasm-unsafe-eval (not unsafe-eval).
+  "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self'",
   "img-src 'self' data:",
   "font-src 'self'",
@@ -48,5 +49,6 @@ export default defineConfig({
     proxy: { "/v1": API, "/health": API },
   },
   build: { sourcemap: true },
+  worker: { format: "es" },
   test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
 });

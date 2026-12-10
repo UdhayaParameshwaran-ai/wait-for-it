@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { newEmail } from "./helpers";
 import { latestEmailTo } from "./mailpit";
 
 test("sign in with an email link, see your devices, then sign out everywhere", async ({ page }) => {
-  const email = `e2e-${crypto.randomUUID()}@example.com`;
+  const email = newEmail();
 
   await page.goto("/");
   await page.getByRole("link", { name: "Sign in" }).click();

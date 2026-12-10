@@ -23,6 +23,15 @@ export default defineConfig({
       reuseExistingServer: !process.env["CI"],
       cwd: "../..",
     },
-    { command: "pnpm dev", url: "http://localhost:5173", reuseExistingServer: !process.env["CI"] },
+    {
+      // E2E_WEB=preview tests the production build with its strict Content-Security-Policy.
+      command:
+        process.env["E2E_WEB"] === "preview"
+          ? "pnpm build && pnpm preview --port 5173"
+          : "pnpm dev",
+      url: "http://localhost:5173",
+      reuseExistingServer: !process.env["CI"],
+      timeout: 120_000,
+    },
   ],
 });

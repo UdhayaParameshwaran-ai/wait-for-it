@@ -1,0 +1,7 @@
+# Secret scanning settings (gitleaks reads this file automatically).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Golden test fixtures: encrypted blobs of a test-only vault whose password is published beside them on purpose"
+paths = ['''^packages/crypto/fixtures/''']

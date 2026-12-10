@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { fetchSessions, signOut, signOutEverywhere } from "../../shared/api/auth";
 import { messageFor } from "../../shared/api/client";
+import { useVault } from "../../shared/crypto/vault-context";
 import { meQueryKey, useMe } from "../../shared/hooks/use-me";
 import { Alert } from "../../shared/ui/alert";
 import { Button } from "../../shared/ui/button";
@@ -13,6 +14,7 @@ export function AccountPage() {
   const me = useMe().data;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const vault = useVault();
   const sessions = useQuery({
     queryKey: ["sessions"],
     queryFn: ({ signal }) => fetchSessions(signal),
@@ -20,7 +22,8 @@ export function AccountPage() {
 
   const leave = useMutation({
     mutationFn: (everywhere: boolean) => (everywhere ? signOutEverywhere() : signOut()),
-    onSuccess: () => {
+    onSuccess: async () => {
+      await vault.lock();
       queryClient.clear();
       queryClient.setQueryData(meQueryKey, null);
       navigate("/sign-in", { replace: true });
@@ -37,6 +40,12 @@ export function AccountPage() {
         <p className="text-sm text-stone-600">
           {me.vaultSetUp ? "Your vault is set up." : "You haven't set up your vault yet."}
         </p>
+        <Link
+          to={me.vaultSetUp ? "/vault" : "/vault/setup"}
+          className="self-start font-medium underline underline-offset-4"
+        >
+          {me.vaultSetUp ? "Open your vault" : "Set up your vault"}
+        </Link>
       </section>
 
       <section className="flex flex-col gap-3">
