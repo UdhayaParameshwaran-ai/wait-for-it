@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wait For It: Architecture</title>
+<style>
+  :root { --bg:#faf8ff; --card:#fff; --text:#1c1226; --muted:#6a5f78; --line:#e3d9f2; --accent:#50125f; --tint:#f1e9fd; --warn:#fff4dc; --warnline:#e0b04a; --edge:#8d7fa3; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14091d; --card:#1d1128; --text:#ede6f7; --muted:#b3a6c4; --line:#3a2a4c; --accent:#d6b8f5; --tint:#2a1a3a; --warn:#33260c; --warnline:#8a6a1f; --edge:#8d7fa3; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:900px; margin:0 auto; padding:40px 20px 80px; }
+  h1 { font-size:2rem; line-height:1.25; margin:0 0 4px; color:var(--accent); }
+  h2 { font-size:1.4rem; margin:48px 0 12px; padding-bottom:6px; border-bottom:2px solid var(--line); color:var(--accent); }
+  h3 { font-size:1.1rem; margin:28px 0 8px; }
+  a { color:var(--accent); }
+  code { font-size:.88em; background:var(--tint); padding:1px 5px; border-radius:4px; }
+  pre { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; overflow-x:auto; font-size:.85rem; line-height:1.5; }
+  pre code { background:none; padding:0; }
+  .meta { color:var(--muted); margin:0 0 24px; }
+  .lead { font-size:1.15rem; border-left:5px solid var(--accent); background:var(--tint); padding:14px 18px; border-radius:6px; margin:20px 0; }
+  .note { background:var(--warn); border:1px solid var(--warnline); border-radius:8px; padding:12px 16px; margin:16px 0; }
+  nav { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 20px; }
+  nav ol { columns:2; margin:8px 0; padding-left:24px; }
+  @media (max-width:600px) { nav ol { columns:1; } }
+  .scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; background:var(--card); margin:12px 0; font-size:.93rem; }
+  th, td { border:1px solid var(--line); padding:8px 12px; text-align:left; vertical-align:top; }
+  th { background:var(--tint); }
+  .tag { display:inline-block; font-size:.72rem; font-weight:600; border:1px solid var(--warnline); background:var(--warn); border-radius:20px; padding:0 8px; margin-left:4px; white-space:nowrap; }
+  .flow { display:flex; flex-wrap:wrap; align-items:stretch; gap:8px; margin:16px 0; padding:0; list-style:none; counter-reset:s; }
+  .flow li { counter-increment:s; flex:1 1 140px; background:var(--card); border:1px solid var(--line); border-top:4px solid var(--accent); border-radius:8px; padding:10px 12px; font-size:.9rem; }
+  .flow li::before { content:counter(s); display:block; font-weight:700; color:var(--accent); }
+  figure { margin:20px 0; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  figcaption { color:var(--muted); font-size:.88rem; margin-top:6px; }
+  svg { width:100%; height:auto; display:block; }
+  svg .box { fill:var(--card); stroke:var(--edge); stroke-width:1.25; }
+  svg .hi { fill:var(--tint); stroke:var(--accent); stroke-width:2; }
+  svg .t1 { fill:var(--text); font:600 14px system-ui,sans-serif; }
+  svg .t2 { fill:var(--muted); font:12px system-ui,sans-serif; }
+  svg .lbl { fill:var(--muted); font:11.5px system-ui,sans-serif; }
+  svg .ln { fill:none; stroke:var(--edge); stroke-width:1.25; }
+  svg .dash { stroke-dasharray:5 4; }
+  svg .head { fill:var(--edge); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Wait For It: Architecture</h1>
+<p class="meta">Version 1, for review &middot; 8 December 2026 &middot; Builds on <a href="vision-mvp.html">Product vision and MVP</a></p>
+
+<p class="lead">A TypeScript monorepo with a React web app, a modular Fastify API, a background worker and PostgreSQL. Everything is encrypted in the browser, and each item needs two keys to open: one only the user holds, and one released by a public time-lock network on the unlock date.</p>
+
+<div class="note">This is a new build. Nothing from the old code or old notes has to keep working. Items marked <span class="tag">Proposed</span> are specific vendors or numbers that can change without affecting the design.</div>
+
+<nav>
+  <strong>Contents</strong>
+  <ol>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#overview">System overview</a></li>
+    <li><a href="#database">Database decision</a></li>
+    <li><a href="#crypto">Encryption and lock design</a></li>
+    <li><a href="#repo">Repository and folder structure</a></li>
+    <li><a href="#backend">Backend design</a></li>
+    <li><a href="#data">Data model and API</a></li>
+    <li><a href="#errors">Error handling</a></li>
+    <li><a href="#logging">Logging and audit</a></li>
+    <li><a href="#monitoring">Monitoring and alerts</a></li>
+    <li><a href="#auth">Authentication</a></li>
+    <li><a href="#besec">Backend security</a></li>
+    <li><a href="#frontend">Frontend architecture and security</a></li>
+    <li><a href="#backup">Storage and backup</a></li>
+    <li><a href="#emergency">Emergency workflow</a></li>
+    <li><a href="#testing">Testing</a></li>
+    <li><a href="#cicd">Environments, CI/CD and deployment</a></li>
+    <li><a href="#adr">Decision records</a></li>
+    <li><a href="#build">Build order</a></li>
+    <li><a href="#risks">Risks and open points</a></li>
+  </ol>
+</nav>
+
+<!-- 1 -->
+<h2 id="summary">1. Summary</h2>
+<div class="scroll"><table>
+  <tr><th>Layer</th><th>Choice</th><th>Why</th></tr>
+  <tr><td>Language</td><td>TypeScript everywhere</td><td>One language, types shared between browser and server</td></tr>
+  <tr><td>Repository</td><td>pnpm workspaces + Turborepo monorepo</td><td>Shared code (crypto, API types) without publishing packages</td></tr>
+  <tr><td>Frontend</td><td>React + Vite, React Router, TanStack Query, Tailwind</td><td>Keeps what the team knows, adds proper data fetching and caching</td></tr>
+  <tr><td>Backend</td><td>Node.js LTS + Fastify, modular monolith</td><td>Schema validation and structured logging built in; one deployable unit is simpler than microservices at this size</td></tr>
+  <tr><td>Validation</td><td>zod schemas in a shared package</td><td>The same rules check input in the browser and on the server</td></tr>
+  <tr><td>Database</td><td>PostgreSQL, with Drizzle ORM and SQL migrations</td><td>See <a href="#database">section 3</a></td></tr>
+  <tr><td>Background jobs</td><td>Separate worker, queue in PostgreSQL (pg-boss)</td><td>No extra queue server to run</td></tr>
+  <tr><td>Files</td><td>S3-compatible object storage, two providers</td><td>Cheap, durable, and keeps large data out of the database</td></tr>
+  <tr><td>Time lock</td><td>drand public network with timelock encryption (tlock)</td><td>The date is enforced by mathematics, not only by our server</td></tr>
+  <tr><td>Backup piece</td><td>Escrow key held in a managed key service (KMS)</td><td>Our copy of the time key stays apart from the data</td></tr>
+  <tr><td>Sign-in</td><td>Email link + Google</td><td>No login password; the vault password is the only one</td></tr>
+  <tr><td>Monitoring</td><td>Sentry, OpenTelemetry, structured logs</td><td>Errors, traces and alerts from day one</td></tr>
+</table></div>
+<p><strong>Three rules drive every choice below:</strong> never lose a locked item; we cannot read anyone's items; the lock is real.</p>
+
+<!-- 2 -->
+<h2 id="overview">2. System overview</h2>
+<figure>
+<svg viewBox="0 0 820 430" role="img" aria-label="System overview: browser, API, worker and the services they use">
+  <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="head" d="M0 0L10 5L0 10z"/></marker></defs>
+  <!-- edges -->
+  <path class="ln" d="M190 190H288" marker-end="url(#a1)"/>
+  <text class="lbl" x="200" y="182">HTTPS + cookie</text>
+  <path class="ln" d="M105 150V82" marker-end="url(#a1)"/>
+  <text class="lbl" x="112" y="122">fetch beacon</text>
+  <path class="ln" d="M175 150V130H568" marker-end="url(#a1)"/>
+  <text class="lbl" x="300" y="123">encrypted files, presigned links</text>
+  <path class="ln" d="M460 190H515"/>
+  <path class="ln" d="M460 325H515"/>
+  <path class="ln" d="M515 70V385"/>
+  <path class="ln" d="M515 70H568" marker-end="url(#a1)"/>
+  <path class="ln" d="M515 160H568" marker-end="url(#a1)"/>
+  <path class="ln" d="M515 230H568" marker-end="url(#a1)"/>
+  <path class="ln" d="M515 310H568" marker-end="url(#a1)"/>
+  <path class="ln dash" d="M515 385H568" marker-end="url(#a1)"/>
+  <path class="ln" d="M375 230V288" marker-end="url(#a1)"/>
+  <text class="lbl" x="382" y="264">jobs via queue</text>
+  <!-- boxes -->
+  <rect class="box" x="20" y="20" width="170" height="60" rx="8"/>
+  <text class="t1" x="105" y="45" text-anchor="middle">drand network</text>
+  <text class="t2" x="105" y="64" text-anchor="middle">public time beacons</text>
+  <rect class="hi" x="20" y="150" width="170" height="80" rx="8"/>
+  <text class="t1" x="105" y="182" text-anchor="middle">Browser</text>
+  <text class="t2" x="105" y="200" text-anchor="middle">web app + crypto worker</text>
+  <text class="t2" x="105" y="216" text-anchor="middle">all encryption here</text>
+  <rect class="box" x="290" y="150" width="170" height="80" rx="8"/>
+  <text class="t1" x="375" y="182" text-anchor="middle">API</text>
+  <text class="t2" x="375" y="200" text-anchor="middle">Fastify, modular monolith</text>
+  <rect class="box" x="290" y="290" width="170" height="70" rx="8"/>
+  <text class="t1" x="375" y="320" text-anchor="middle">Worker</text>
+  <text class="t2" x="375" y="338" text-anchor="middle">scheduled jobs</text>
+  <rect class="box" x="570" y="40" width="230" height="60" rx="8"/>
+  <text class="t1" x="685" y="65" text-anchor="middle">PostgreSQL</text>
+  <text class="t2" x="685" y="84" text-anchor="middle">data, sessions, queue, audit</text>
+  <rect class="box" x="570" y="120" width="230" height="64" rx="8"/>
+  <text class="t1" x="685" y="146" text-anchor="middle">Object storage</text>
+  <text class="t2" x="685" y="165" text-anchor="middle">main provider + backup provider</text>
+  <rect class="box" x="570" y="200" width="230" height="60" rx="8"/>
+  <text class="t1" x="685" y="225" text-anchor="middle">Escrow key service</text>
+  <text class="t2" x="685" y="244" text-anchor="middle">backup pieces, kept apart</text>
+  <rect class="box" x="570" y="280" width="230" height="60" rx="8"/>
+  <text class="t1" x="685" y="305" text-anchor="middle">Email provider</text>
+  <text class="t2" x="685" y="324" text-anchor="middle">sign-in links, notices</text>
+  <rect class="box" x="570" y="360" width="230" height="56" rx="8"/>
+  <text class="t1" x="685" y="384" text-anchor="middle">Monitoring</text>
+  <text class="t2" x="685" y="402" text-anchor="middle">errors, traces, alerts</text>
+</svg>
+<figcaption>The browser does all encryption and talks to drand directly. The API and worker share the same services; only the worker releases escrow pieces.</figcaption>
+</figure>
+<ul>
+  <li><strong>Browser:</strong> the web app. Heavy cryptography runs in a Web Worker so the page stays responsive.</li>
+  <li><strong>API:</strong> accounts, metadata, rules and permissions. It never sees plaintext or the user's share.</li>
+  <li><strong>Worker:</strong> unlock emails, deletions, emergency releases, drand health checks, backup and restore tests, yearly recovery-code reminders.</li>
+  <li><strong>Admin app:</strong> a small separate app on its own subdomain for reviewing emergency requests. Keeping it out of the user app keeps admin code and routes away from users.</li>
+</ul>
+
+<!-- 3 -->
+<h2 id="database">3. Database decision: PostgreSQL</h2>
+<p><strong>Decision:</strong> use PostgreSQL. MongoDB, which the old code used, is not carried forward.</p>
+<div class="scroll"><table>
+  <tr><th>Need</th><th>PostgreSQL</th><th>MongoDB</th></tr>
+  <tr><td>Data shape: user &rarr; items &rarr; emergency requests &rarr; audit</td><td>Relational by design, with foreign keys</td><td>Possible, but relations are enforced in code</td></tr>
+  <tr><td>Safe state changes (lock, delete, release)</td><td>Transactions and check constraints built in</td><td>Transactions need a replica set; fewer constraints</td></tr>
+  <tr><td>Background job queue</td><td>Runs inside the same database (pg-boss)</td><td>Needs Redis or another queue service</td></tr>
+  <tr><td>"Never lose an item"</td><td>Mature point-in-time recovery from managed hosts</td><td>Available, mainly on paid managed tiers</td></tr>
+  <tr><td>Strict schema and migrations</td><td>SQL migrations checked into git</td><td>Schema is optional by default</td></tr>
+</table></div>
+<p>Files never go in the database. The database holds only metadata and small encrypted fields; encrypted file bodies live in object storage.</p>
+<p><strong>Rules for using it:</strong> every schema change is a migration in git; no manual edits in production; the app connects with a least-privilege user that cannot drop tables; times are stored as <code>timestamptz</code> in UTC; IDs are random UUIDv7 so they are not guessable and still sort by time.</p>
+
+<!-- 4 -->
+<h2 id="crypto">4. Encryption and lock design</h2>
+<p>Every item needs <strong>two shares</strong> to open. The user holds one. The other is locked to the unlock date. Neither alone reveals anything.</p>
+<figure>
+<svg viewBox="0 0 820 350" role="img" aria-label="Two shares are needed to open an item">
+  <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="head" d="M0 0L10 5L0 10z"/></marker></defs>
+  <path class="ln" d="M210 94V148" marker-end="url(#a2)"/>
+  <path class="ln" d="M522 94V148" marker-end="url(#a2)"/>
+  <path class="ln dash" d="M707 94V148" marker-end="url(#a2)"/>
+  <path class="ln" d="M210 214V242H350V268" marker-end="url(#a2)"/>
+  <path class="ln" d="M615 214V242H470V268" marker-end="url(#a2)"/>
+  <text class="lbl" x="218" y="126">unwraps</text>
+  <text class="lbl" x="530" y="126">on the date</text>
+  <text class="lbl" x="715" y="126">only if released</text>
+  <rect class="box" x="40" y="30" width="340" height="64" rx="8"/>
+  <text class="t1" x="210" y="56" text-anchor="middle">Vault password or recovery code</text>
+  <text class="t2" x="210" y="76" text-anchor="middle">opens master key M (Argon2id, in the browser)</text>
+  <rect class="box" x="440" y="30" width="165" height="64" rx="8"/>
+  <text class="t1" x="522" y="56" text-anchor="middle">drand beacon</text>
+  <text class="t2" x="522" y="76" text-anchor="middle">public, at unlock date</text>
+  <rect class="box" x="625" y="30" width="165" height="64" rx="8"/>
+  <text class="t1" x="707" y="56" text-anchor="middle">Escrow release</text>
+  <text class="t2" x="707" y="76" text-anchor="middle">emergency or drand failure</text>
+  <rect class="box" x="40" y="150" width="340" height="64" rx="8"/>
+  <text class="t1" x="210" y="176" text-anchor="middle">Your share U</text>
+  <text class="t2" x="210" y="196" text-anchor="middle">random per item, wrapped by M; we never hold it</text>
+  <rect class="box" x="440" y="150" width="350" height="64" rx="8"/>
+  <text class="t1" x="615" y="176" text-anchor="middle">Time share T</text>
+  <text class="t2" x="615" y="196" text-anchor="middle">random per item, locked to the date; escrow copy kept</text>
+  <rect class="hi" x="240" y="270" width="340" height="64" rx="8"/>
+  <text class="t1" x="410" y="296" text-anchor="middle">Content key = HKDF(U, T)</text>
+  <text class="t2" x="410" y="316" text-anchor="middle">AES-256-GCM, inside the browser</text>
+</svg>
+<figcaption>Before the date nobody has both shares. We hold T's escrow copy but never U, so we cannot read anything.</figcaption>
+</figure>
+
+<h3>Keys</h3>
+<div class="scroll"><table>
+  <tr><th>Key</th><th>What it is</th><th>Where it lives</th></tr>
+  <tr><td>Master key M</td><td>Random 256-bit key, one per account</td><td>Server stores it twice, wrapped: once by a key from the vault password, once by the recovery code. Plain M exists only in browser memory.</td></tr>
+  <tr><td>Vault password key</td><td>Argon2id of the vault password with a per-user salt</td><td>Never stored. Derived in the crypto worker.</td></tr>
+  <tr><td>Recovery code</td><td>128 random bits, shown once as a readable code</td><td>Saved by the user only</td></tr>
+  <tr><td>User share U</td><td>Random 256 bits per item</td><td>Server stores it wrapped by M</td></tr>
+  <tr><td>Time share T</td><td>Random 256 bits per item</td><td>Server stores two copies: tlock-encrypted to the drand round of the unlock date, and encrypted to the escrow public key</td></tr>
+  <tr><td>Escrow key pair</td><td>Asymmetric key; public half published to the browser</td><td>Private half inside the managed key service; only the worker may use it</td></tr>
+  <tr><td>Content key</td><td>HKDF-SHA-256 of U and T</td><td>Never stored; derived when locking and when opening</td></tr>
+</table></div>
+
+<h3>Locking an item</h3>
+<ol class="flow">
+  <li>Browser creates U and T</li>
+  <li>Derives the content key and encrypts the item with AES-256-GCM</li>
+  <li>Wraps U with M; tlock-encrypts T to the unlock round; encrypts T to the escrow public key</li>
+  <li>Uploads the encrypted file straight to storage with a presigned link</li>
+  <li>API records metadata in one transaction; the item is locked</li>
+</ol>
+
+<h3>Opening an item</h3>
+<ol class="flow">
+  <li>Date arrives; worker emails the user</li>
+  <li>User signs in and enters the vault password</li>
+  <li>Browser unwraps M, then U</li>
+  <li>Browser fetches the drand beacon and decrypts T</li>
+  <li>Browser derives the content key and decrypts the item</li>
+</ol>
+
+<h3>Details</h3>
+<ul>
+  <li><strong>The browser encrypts T to escrow itself</strong>, so the API never sees T in plain form until a release.</li>
+  <li><strong>Escrow release</strong> (approved emergency, or drand still unavailable some time after the date) is done only by the worker, which decrypts T in the key service and makes it available to that user's signed-in session. Every release is audited.</li>
+  <li><strong>Notes</strong> use the same scheme. U is random and travels in the link after <code>#</code>, so it never reaches a server. Sender and receiver names are encrypted with the message. The escrow copy of T exists only as protection against drand failure; notes have no emergency access.</li>
+  <li><strong>Deleting</strong> destroys the escrow copy of T and the wrapped U first, then the file. Backups that keep old copies for up to 30 days can no longer be opened by us.</li>
+  <li><strong>Download</strong> gives an export file: the encrypted content, wrapped U, wrapped M, tlock(T) and the drand round. The open-source opener needs that file, the vault password or recovery code, and the drand network.</li>
+  <li><strong>Generated passwords</strong> come from <code>crypto.getRandomValues</code> in the browser and are encrypted before leaving it.</li>
+  <li><strong>Libraries:</strong> Web Crypto for AES-GCM and HKDF; drand's <code>tlock-js</code> for timelock; a WebAssembly Argon2id build. No home-made cryptography.</li>
+  <li><strong>Format versioning:</strong> every encrypted blob starts with a format version and algorithm IDs, so algorithms can change later without breaking items already locked for years.</li>
+</ul>
+
+<!-- 5 -->
+<h2 id="repo">5. Repository and folder structure</h2>
+<pre><code>wait-for-it/
+├── apps/
+│   ├── web/                 React app for users
+│   ├── admin/               emergency review app, own subdomain
+│   ├── api/                 Fastify HTTP API
+│   └── worker/              scheduled and queued jobs
+├── packages/
+│   ├── crypto/              lock, unlock, export format, test vectors
+│   ├── contracts/           zod schemas and API types shared by all apps
+│   ├── ui/                  shared React components and design tokens
+│   └── config/              eslint, tsconfig, prettier presets
+├── tools/
+│   └── opener/              CLI that opens an exported item on its date
+├── infra/
+│   ├── docker/              Dockerfiles
+│   ├── compose.yaml         local: postgres, minio, mailpit
+│   └── deploy/              host configuration
+├── docs/
+│   ├── vision-mvp.html
+│   ├── architecture.html
+│   └── adr/                 architecture decision records
+├── .github/workflows/       CI and deploy
+├── package.json, pnpm-workspace.yaml, turbo.json
+└── README.md, CONTRIBUTING.md, SECURITY.md</code></pre>
+<p><strong>Dependency rules:</strong> apps may depend on packages; packages never depend on apps; <code>packages/crypto</code> has no network or framework code, so the browser, the opener and tests all use the same code. These rules are enforced by lint.</p>
+
+<!-- 6 -->
+<h2 id="backend">6. Backend design</h2>
+<h3>Modular monolith</h3>
+<p>One API process, split into modules with clear borders. A module owns its tables; other modules call its service, never its tables. A module can later become a separate service if it ever needs to.</p>
+<div class="scroll"><table>
+  <tr><th>Module</th><th>Owns</th></tr>
+  <tr><td>auth</td><td>Email links, Google sign-in, sessions</td></tr>
+  <tr><td>accounts</td><td>Users, wrapped master keys, vault password verifier, recovery-code checks</td></tr>
+  <tr><td>vault</td><td>Vault items, limits, quotas</td></tr>
+  <tr><td>notes</td><td>Notes and their delete links</td></tr>
+  <tr><td>emergency</td><td>Requests, reviews, decisions, the reviewer interface</td></tr>
+  <tr><td>deletion</td><td>The 7-day wait, cancellation, crypto-shredding</td></tr>
+  <tr><td>escrow</td><td>Escrow copies and releases (release only from the worker)</td></tr>
+  <tr><td>storage</td><td>Presigned links, both providers</td></tr>
+  <tr><td>notifications</td><td>Email templates and sending</td></tr>
+  <tr><td>audit</td><td>Append-only security event log</td></tr>
+</table></div>
+
+<h3>Inside the API</h3>
+<pre><code>apps/api/src/
+├── main.ts                  start server, crash handlers
+├── app.ts                   build Fastify, register plugins and modules
+├── config/env.ts            zod-validated settings; only file reading process.env
+├── plugins/                 request id, session, rate limit, security headers,
+│                            CORS, error handler, OpenAPI docs
+├── lib/                     logger, AppError, clock, ids, transactions
+├── db/
+│   ├── schema/              Drizzle table definitions per module
+│   ├── migrations/          generated SQL, reviewed and committed
+│   └── client.ts
+└── modules/
+    └── vault/
+        ├── vault.routes.ts      HTTP only: parse, call service, reply
+        ├── vault.service.ts     rules and transactions
+        ├── vault.repository.ts  SQL only
+        ├── vault.errors.ts      this module's error codes
+        └── vault.test.ts</code></pre>
+
+<h3>Practices</h3>
+<ul>
+  <li><strong>Layers:</strong> routes &rarr; service &rarr; repository. Routes hold no business rules; repositories hold no rules.</li>
+  <li><strong>Dependency injection</strong> through plain factory functions (<code>createVaultService({ repo, storage, clock })</code>), so tests can swap any part.</li>
+  <li><strong>Validation:</strong> every request and response is checked against the zod schema from <code>packages/contracts</code>. Unknown fields are rejected.</li>
+  <li><strong>Configuration:</strong> loaded once at startup and checked; a missing or wrong setting stops the app with a clear message. Limits (lock 1 day to 10 years, 25 MB per file, 100 MB per user, 72-hour wait, 7-day deletion) are settings, not code.</li>
+  <li><strong>Clock:</strong> code asks an injected clock for the time, so tests can move time forward.</li>
+  <li><strong>API style:</strong> REST under <code>/v1</code>, JSON, cursor pagination, OpenAPI documentation generated from the schemas.</li>
+  <li><strong>Idempotency:</strong> create endpoints accept an <code>Idempotency-Key</code> header, so a retried request never creates a duplicate.</li>
+  <li><strong>Transactions:</strong> any change touching more than one row runs in one transaction. Jobs are added in the same transaction as the change that needs them.</li>
+  <li><strong>Graceful shutdown:</strong> on stop, the server finishes current requests and the worker finishes current jobs.</li>
+</ul>
+
+<h3>Worker jobs</h3>
+<div class="scroll"><table>
+  <tr><th>Job</th><th>When</th></tr>
+  <tr><td>Unlock notice</td><td>At each item's unlock time</td></tr>
+  <tr><td>Process deletions</td><td>When a 7-day deletion wait ends</td></tr>
+  <tr><td>Emergency release</td><td>When an approved request's 72-hour wait ends</td></tr>
+  <tr><td>drand health check</td><td>Every few minutes; triggers escrow fallback for items past their date if drand stays down</td></tr>
+  <tr><td>Backup copy check</td><td>Daily: every file present at both providers</td></tr>
+  <tr><td>Restore test</td><td>Monthly</td></tr>
+  <tr><td>Recovery-code reminder</td><td>Yearly per user</td></tr>
+  <tr><td>Expire notes</td><td>1 day after a note is first opened; 30 days after the reveal time if never opened (both configurable)</td></tr>
+  <tr><td>Clean-up</td><td>Expired sessions, sign-in links, abandoned uploads, emergency reason text 90 days after the decision</td></tr>
+</table></div>
+
+<!-- 7 -->
+<h2 id="data">7. Data model and API</h2>
+<h3>Main tables</h3>
+<p>Fifteen tables in nine schemas, one schema per module. Every column and the reason behind each choice are in <a href="database.html">Database Design</a>.</p>
+<div class="scroll"><table>
+  <tr><th>Schema</th><th>Tables</th></tr>
+  <tr><td>account</td><td>users, auth_identities, sign_in_tokens, sessions, vault_keys</td></tr>
+  <tr><td>vault</td><td>items</td></tr>
+  <tr><td>timelock</td><td>locks (shared by items and notes)</td></tr>
+  <tr><td>notes</td><td>notes</td></tr>
+  <tr><td>emergency</td><td>requests, messages</td></tr>
+  <tr><td>deletion</td><td>requests</td></tr>
+  <tr><td>escrow</td><td>shares, releases, both linked to a lock (the API can add shares but not read them)</td></tr>
+  <tr><td>audit</td><td>events (insert only)</td></tr>
+  <tr><td>ops</td><td>checks (backup, restore and drand results)</td></tr>
+</table></div>
+
+<h3>Main endpoints</h3>
+<div class="scroll"><table>
+  <tr><th>Area</th><th>Endpoints</th></tr>
+  <tr><td>Auth</td><td><code>POST /v1/auth/email-link</code>, <code>POST /v1/auth/email-link/verify</code>, <code>GET /v1/auth/google/start</code>, <code>GET /v1/auth/google/callback</code>, <code>POST /v1/auth/sign-out</code>, <code>GET /v1/me</code></td></tr>
+  <tr><td>Vault keys</td><td><code>POST /v1/vault/setup</code>, <code>GET /v1/vault/keys</code>, <code>PUT /v1/vault/password</code>, <code>POST /v1/vault/recovery-check</code></td></tr>
+  <tr><td>Vault items</td><td><code>POST /v1/vault/items</code> (returns upload link), <code>POST /v1/vault/items/:id/commit</code>, <code>GET /v1/vault/items</code>, <code>GET /v1/vault/items/:id</code>, <code>GET /v1/vault/items/:id/export</code>, <code>GET /v1/vault/items/:id/time-share</code> (only after a release)</td></tr>
+  <tr><td>Deletion</td><td><code>POST /v1/vault/items/:id/deletion</code>, <code>DELETE /v1/vault/items/:id/deletion</code></td></tr>
+  <tr><td>Emergency</td><td><code>POST /v1/emergency-requests</code>, <code>GET /v1/emergency-requests</code>, <code>POST /v1/emergency-requests/:id/cancel</code></td></tr>
+  <tr><td>Notes</td><td><code>POST /v1/notes</code>, <code>GET /v1/notes/:id</code>, <code>POST /v1/notes/:id/deletion</code> (needs delete token), <code>DELETE /v1/notes/:id/deletion</code></td></tr>
+  <tr><td>Admin</td><td><code>GET /v1/admin/emergency-requests</code>, <code>POST /v1/admin/emergency-requests/:id/decision</code></td></tr>
+  <tr><td>Health</td><td><code>GET /health/live</code>, <code>GET /health/ready</code></td></tr>
+</table></div>
+
+<!-- 8 -->
+<h2 id="errors">8. Error handling</h2>
+<ul>
+  <li><strong>One error type.</strong> Expected failures throw an <code>AppError</code> subclass with a stable code (<code>VAULT_ITEM_LOCKED</code>, <code>QUOTA_EXCEEDED</code>, <code>SESSION_EXPIRED</code>) and an HTTP status. Codes are listed in <code>packages/contracts</code>, so the frontend knows them all.</li>
+  <li><strong>One handler.</strong> A single Fastify error handler turns errors into <a href="https://www.rfc-editor.org/rfc/rfc9457">RFC 9457</a> problem responses: <code>type</code>, <code>title</code>, <code>status</code>, <code>code</code>, <code>requestId</code>, and field errors for validation.</li>
+  <li><strong>Nothing internal leaks.</strong> Unknown errors return a plain 500 with the request id. The stack trace goes to logs and Sentry only.</li>
+  <li><strong>Crashes.</strong> Unhandled rejections and exceptions are logged, reported, and the process exits so the host restarts it cleanly. A half-broken process is worse than a restart.</li>
+  <li><strong>Dependencies.</strong> Calls to storage, email, the key service and drand have timeouts and limited retries with backoff. Failed jobs retry, then land in a failed-jobs list that raises an alert.</li>
+  <li><strong>Frontend.</strong> A typed API client maps each code to a friendly message. Each route has an error boundary with a retry button and the request id for support.</li>
+</ul>
+<pre><code>{
+  "type": "https://waitforit.app/errors/vault-item-locked",
+  "title": "This item is still locked",
+  "status": 409,
+  "code": "VAULT_ITEM_LOCKED",
+  "requestId": "01JF6Z..."
+}</code></pre>
+
+<!-- 9 -->
+<h2 id="logging">9. Logging and audit</h2>
+<ul>
+  <li><strong>Format:</strong> JSON lines through pino, the logger built into Fastify.</li>
+  <li><strong>Request id:</strong> every request gets one, it appears on every log line, it is returned in <code>x-request-id</code>, and it is carried into jobs the request creates.</li>
+  <li><strong>Levels:</strong> <code>error</code> needs action; <code>warn</code> is unusual but handled; <code>info</code> is one line per request and per job; <code>debug</code> only in development.</li>
+  <li><strong>Never logged:</strong> passwords, sign-in tokens, session tokens, keys, any ciphertext, URL fragments, request bodies, emails. Enforced by pino redaction paths and a test.</li>
+  <li><strong>Audit log:</strong> security events go to the insert-only <code>audit.events</code> table, not just logs: sign-ins, vault setup, password change, deletion requests, emergency steps, escrow releases, admin actions. The app's database role cannot update or delete these rows.</li>
+  <li><strong>Retention</strong> <span class="tag">Proposed</span>: application logs 30 days; audit events for the life of the account plus one year.</li>
+</ul>
+
+<!-- 10 -->
+<h2 id="monitoring">10. Monitoring and alerts</h2>
+<ul>
+  <li><strong>Errors:</strong> Sentry in web, admin, API and worker, with personal data scrubbed. Session replay is off everywhere.</li>
+  <li><strong>Traces and metrics:</strong> OpenTelemetry from API and worker, sent to a hosted backend <span class="tag">Proposed: Grafana Cloud</span>.</li>
+  <li><strong>Health:</strong> <code>/health/live</code> (process is up) and <code>/health/ready</code> (database reachable). External uptime checks on the web app and API.</li>
+</ul>
+<div class="scroll"><table>
+  <tr><th>Alert</th><th>Why</th></tr>
+  <tr><td>Emergency request waiting more than 12 hours <span class="tag">Proposed</span></td><td>Leaves time to meet the one-day answer promise</td></tr>
+  <tr><td>Any item that failed to open on its date</td><td>The main success measure is zero</td></tr>
+  <tr><td>drand unreachable for more than 15 minutes <span class="tag">Proposed</span></td><td>Unlocks depend on it</td></tr>
+  <tr><td>A job failed after all retries</td><td>Unlock notices, deletions or releases may be stuck</td></tr>
+  <tr><td>Backup copy check or restore test failed</td><td>Backups that don't restore are not backups</td></tr>
+  <tr><td>Error rate or response time above normal</td><td>General health</td></tr>
+  <tr><td>Unusual escrow releases or admin actions</td><td>Possible misuse</td></tr>
+</table></div>
+
+<!-- 11 -->
+<h2 id="auth">11. Authentication</h2>
+<p><strong>Sign-in:</strong> email link or Google. Users have no login password, so the vault password is the only password they remember.</p>
+<ul>
+  <li><strong>Email link:</strong> a single-use random token, stored only as a hash, valid for 15 minutes <span class="tag">Proposed</span>. The same response is given whether or not the email exists.</li>
+  <li><strong>Google:</strong> OpenID Connect with PKCE, state and nonce checks. Accounts are matched only on a verified email.</li>
+  <li><strong>Sessions:</strong> a random token in an <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite=Strict</code> cookie, stored server-side as a hash. Renewed on sign-in; ends after 30 days, or 7 days unused <span class="tag">Proposed</span>. Users can see their sessions and sign out of all.</li>
+  <li><strong>Vault unlock is separate from sign-in.</strong> After sign-in, the vault password unlocks M in browser memory. M is forgotten after 15 minutes idle <span class="tag">Proposed</span>, on sign-out, or when the tab closes.</li>
+  <li><strong>Sensitive actions need the vault password again:</strong> deleting, requesting emergency access, changing the vault password. The browser derives a separate proof key from the vault password; the server stores only a slow hash of it, so it can check the proof without learning anything that unwraps M.</li>
+  <li><strong>Roles:</strong> <code>user</code> and <code>owner</code>. Admin routes require <code>owner</code> and a fresh sign-in.</li>
+  <li><strong>Later:</strong> passkeys as a sign-in option.</li>
+</ul>
+<p><strong>Account recovery:</strong> losing email access is handled by email provider recovery or Google. Losing the vault password is handled by the recovery code. Losing both the vault password and the recovery code means the items are gone, as the vision states.</p>
+
+<!-- 12 -->
+<h2 id="besec">12. Backend security</h2>
+<div class="scroll"><table>
+  <tr><th>Area</th><th>Measure</th></tr>
+  <tr><td>Checklist</td><td>OWASP ASVS level 2 is the reference before launch</td></tr>
+  <tr><td>Transport</td><td>HTTPS only, HSTS, TLS from the host</td></tr>
+  <tr><td>Headers</td><td>Security headers on every response (helmet)</td></tr>
+  <tr><td>CORS</td><td>Allow only our own web and admin origins, with credentials</td></tr>
+  <tr><td>CSRF</td><td><code>SameSite=Strict</code> cookies plus an Origin check on every state-changing request</td></tr>
+  <tr><td>Rate limits</td><td>Per IP and per account; tighter on sign-in, email links, emergency requests and note creation</td></tr>
+  <tr><td>Input</td><td>Schema validation, body size limits, unknown fields rejected</td></tr>
+  <tr><td>Uploads</td><td>Short-lived presigned links bound to one object and an exact size; the commit step checks size and quota</td></tr>
+  <tr><td>Access control</td><td>Every query is scoped to the signed-in user in the repository layer; tests check one user cannot reach another's items</td></tr>
+  <tr><td>Database</td><td>Least-privilege roles: the app cannot alter schema or edit audit rows; escrow schema has its own role</td></tr>
+  <tr><td>Escrow</td><td>Private key only in the managed key service; only the worker's identity may decrypt; every use is logged by the service and by us</td></tr>
+  <tr><td>Secrets</td><td>Only in the host's secret store; <code>.env</code> files never committed; gitleaks in pre-commit and CI</td></tr>
+  <tr><td>Dependencies</td><td>Lockfile, Renovate updates, <code>pnpm audit</code> and CodeQL in CI</td></tr>
+  <tr><td>Containers</td><td>Small base images, non-root user, read-only file system where possible</td></tr>
+  <tr><td>Disclosure</td><td><code>SECURITY.md</code> explains how to report vulnerabilities</td></tr>
+</table></div>
+
+<!-- 13 -->
+<h2 id="frontend">13. Frontend architecture and security</h2>
+<h3>Structure</h3>
+<pre><code>apps/web/src/
+├── app/                   router, providers, layouts
+├── features/
+│   ├── auth/              sign-in, sessions
+│   ├── vault/             list, lock, open, export, delete
+│   ├── notes/             create, view, countdown, share
+│   ├── emergency/         request, status
+│   └── account/           vault password, recovery code, sessions
+│   (each: pages/, components/, api/, hooks/)
+├── shared/
+│   ├── api/               typed client, error mapping
+│   ├── lib/               dates, formatting
+│   └── hooks/
+└── workers/
+    └── crypto.worker.ts   Argon2id, encryption, drand, tlock</code></pre>
+<ul>
+  <li>A feature may use <code>shared</code> and <code>packages/*</code>, but not another feature's internals.</li>
+  <li>Server data through TanStack Query; forms through react-hook-form with the shared zod schemas; local state stays local.</li>
+  <li>Routes are lazy-loaded, so the note page stays small and fast. The web app is static files served from a CDN.</li>
+  <li>Mobile-first layouts and WCAG 2.2 AA accessibility: keyboard use, focus states, labels, contrast, reduced motion.</li>
+</ul>
+<h3>Security</h3>
+<ul>
+  <li><strong>Keys in memory only.</strong> M and opened content live in the crypto worker and React memory. Nothing secret goes in localStorage, sessionStorage or IndexedDB.</li>
+  <li><strong>Strict Content Security Policy:</strong> scripts only from our origin, no inline scripts, connections only to our API, storage and drand, <code>frame-ancestors 'none'</code>.</li>
+  <li><strong><code>Referrer-Policy: no-referrer</code></strong>, so links never leak.</li>
+  <li><strong>No third-party scripts</strong> on vault and note pages: no analytics, ads or chat widgets. Fonts and icons are self-hosted.</li>
+  <li>React's escaping only; <code>dangerouslySetInnerHTML</code> is banned by lint.</li>
+  <li>The note link fragment is read once and removed from the address bar.</li>
+  <li>Opened content is shown, not cached; copying a generated password clears the clipboard after 30 seconds where the browser allows <span class="tag">Proposed</span>.</li>
+</ul>
+
+<!-- 14 -->
+<h2 id="backup">14. Storage and backup</h2>
+<div class="scroll"><table>
+  <tr><th>What</th><th>Primary</th><th>Backup</th></tr>
+  <tr><td>Encrypted files</td><td>Object storage, versioning on <span class="tag">Proposed: Cloudflare R2</span></td><td>Copied by the worker to a second provider <span class="tag">Proposed: Backblaze B2</span></td></tr>
+  <tr><td>Database</td><td>Managed PostgreSQL with point-in-time recovery</td><td>Nightly encrypted dump to the second provider</td></tr>
+  <tr><td>Escrow copies</td><td>Separate schema and role</td><td>Separate encrypted dump, stored apart from file backups</td></tr>
+  <tr><td>Escrow private key</td><td>Managed key service</td><td>The service's own durability; key deletion protection on</td></tr>
+</table></div>
+<ul>
+  <li><strong>Retention:</strong> backups kept 30 days, which meets the deletion promise.</li>
+  <li><strong>Checks:</strong> daily, every file exists at both providers with the right size and checksum. Monthly, a full restore into a scratch environment, then a test item is opened end to end.</li>
+  <li><strong>Separation:</strong> one stolen backup set never holds both items and escrow copies. Even then, U is still needed.</li>
+</ul>
+
+<!-- 15 -->
+<h2 id="emergency">15. Emergency workflow</h2>
+<ol class="flow">
+  <li><strong>Requested</strong><br>User re-enters vault password and gives a reason</li>
+  <li><strong>In review</strong><br>Reviewer asks follow-up questions</li>
+  <li><strong>Approved</strong><br>Within one day of request</li>
+  <li><strong>Waiting</strong><br>72 hours; user can cancel</li>
+  <li><strong>Released</strong><br>Worker releases T; user opens the item</li>
+</ol>
+<p>From <em>Requested</em> or <em>In review</em> a request can become <strong>Refused</strong>. Up to <em>Released</em> the user can make it <strong>Cancelled</strong>. Every step is audited and emailed to the user.</p>
+<ul>
+  <li><strong>Reviewer interface:</strong> one <code>ReviewAdvisor</code> interface with two implementations: none (the owner decides alone) and AI. The AI receives only the reason text and follow-up answers, never the content, and returns a recommendation and suggested questions. The owner makes the final decision.</li>
+  <li><strong>Valid reasons</strong> live in configuration, to be set later.</li>
+</ul>
+
+<!-- 16 -->
+<h2 id="testing">16. Testing</h2>
+<p><strong>Every feature is built test first.</strong> For each behaviour: write a failing test, write the least code that passes it, tidy up, commit. This applies to all current and future features.</p>
+<div class="scroll"><table>
+  <tr><th>Part</th><th>How tests are written</th></tr>
+  <tr><td>Crypto package and opener</td><td>Test first, including fixed test vectors</td></tr>
+  <tr><td>Services and rules</td><td>Test first, one test per rule</td></tr>
+  <tr><td>API endpoints</td><td>Test first, through <code>app.inject</code> against real PostgreSQL</td></tr>
+  <tr><td>Database constraints and permissions</td><td>Test first, against real PostgreSQL</td></tr>
+  <tr><td>Bug fixes</td><td>A failing test that reproduces the bug comes before the fix</td></tr>
+  <tr><td>UI screens</td><td>One end-to-end test per main flow, written with the screen</td></tr>
+  <tr><td>Scaffolding and configuration</td><td>No unit tests; checked by running it and by CI</td></tr>
+</table></div>
+<p>A pull request that adds behaviour without a test is not merged.</p>
+<div class="scroll"><table>
+  <tr><th>Level</th><th>Tool</th><th>Covers</th></tr>
+  <tr><td>Unit</td><td>Vitest</td><td>Services, rules, date limits, error mapping</td></tr>
+  <tr><td>Crypto</td><td>Vitest with fixed test vectors</td><td>Lock and open round trips, format versions, wrong keys failing safely</td></tr>
+  <tr><td>Integration</td><td>Vitest + real PostgreSQL in Testcontainers + MinIO</td><td>API endpoints, transactions, access control between users</td></tr>
+  <tr><td>End to end</td><td>Playwright</td><td>Sign in, lock, open on date (with a fake clock and drand), emergency, delete, notes</td></tr>
+  <tr><td>Opener</td><td>CLI tests</td><td>Exported items open without our servers</td></tr>
+  <tr><td>Security</td><td>Lint rules, CodeQL, dependency audit, header checks</td><td>Common mistakes caught before merge</td></tr>
+</table></div>
+<p>The crypto package and the lock and deletion rules must have full branch coverage. A test drand network runs locally so tests never wait for real time.</p>
+
+<!-- 17 -->
+<h2 id="cicd">17. Environments, CI/CD and deployment</h2>
+<div class="scroll"><table>
+  <tr><th>Environment</th><th>Purpose</th></tr>
+  <tr><td>Local</td><td><code>docker compose up</code> starts PostgreSQL, MinIO for storage and Mailpit for email; apps run with hot reload</td></tr>
+  <tr><td>Staging</td><td>Same setup as production with separate data and keys; deployed from <code>main</code></td></tr>
+  <tr><td>Production</td><td>Deployed from version tags after staging passes</td></tr>
+</table></div>
+<ol class="flow">
+  <li>Pull request</li>
+  <li>Lint, typecheck, tests, build</li>
+  <li>Security scans</li>
+  <li>Merge to main &rarr; staging</li>
+  <li>Tag &rarr; migrations, then production</li>
+</ol>
+<ul>
+  <li>Every app ships as a container, so any host works and self-hosting uses the same images.</li>
+  <li>Migrations only add or widen in one release; removals happen in a later release, so rollbacks stay safe.</li>
+  <li>Branch protection on <code>main</code>: review and green CI required.</li>
+  <li><span class="tag">Proposed</span> Hosting: containers on Fly.io or Render, managed PostgreSQL with point-in-time recovery, Cloudflare R2 and Backblaze B2, AWS KMS for escrow, Resend for email, Sentry and Grafana Cloud for monitoring.</li>
+  <li><strong>Self-hosting:</strong> the compose file runs everything; the escrow key can be a local key file, with a clear warning that the operator then holds it.</li>
+</ul>
+
+<!-- 18 -->
+<h2 id="adr">18. Decision records</h2>
+<p>Each major decision gets a short record in <code>docs/adr/</code>: context, decision, consequences.</p>
+<ol>
+  <li>Monorepo with pnpm and Turborepo</li>
+  <li>Modular monolith with Fastify</li>
+  <li>PostgreSQL instead of MongoDB</li>
+  <li>Two-share lock: user share plus drand time share</li>
+  <li>Escrow copy of the time share in a managed key service</li>
+  <li>Sign-in by email link and Google; vault password separate</li>
+  <li>Job queue in PostgreSQL</li>
+  <li>Two storage providers and the backup policy</li>
+  <li>Error format: RFC 9457 problem responses</li>
+  <li>Encrypted format versioning</li>
+</ol>
+
+<!-- 19 -->
+<h2 id="build">19. Build order</h2>
+<ol class="flow">
+  <li><strong>Foundation</strong><br>Monorepo, CI, config, logging, errors, local compose</li>
+  <li><strong>Accounts</strong><br>Sign-in, sessions, vault setup, recovery code</li>
+  <li><strong>Crypto</strong><br>Crypto package, test vectors, opener CLI</li>
+  <li><strong>Vault</strong><br>Lock, list, open, export</li>
+  <li><strong>Notes</strong><br>Create, countdown, share, delete link</li>
+  <li><strong>Safety</strong><br>Deletion, emergency, admin app</li>
+  <li><strong>Operations</strong><br>Backups, restore tests, alerts</li>
+  <li><strong>Launch</strong><br>Security review, ASVS checklist, policies</li>
+</ol>
+<p>The crypto package comes before the vault on purpose: the encrypted format is the hardest thing to change once real items are locked for years.</p>
+
+<!-- 20 -->
+<h2 id="risks">20. Risks and open points</h2>
+<div class="scroll"><table>
+  <tr><th>Risk</th><th>Response</th></tr>
+  <tr><td>drand stops or changes</td><td>Escrow fallback, health checks, format versioning allows another time-lock source</td></tr>
+  <tr><td>Argon2id is slow on old phones</td><td>Tune settings per device class within a safe minimum; run it in the worker with a progress indicator</td></tr>
+  <tr><td>A bug in our crypto code</td><td>Only standard libraries, test vectors, outside review before launch</td></tr>
+  <tr><td>Escrow key lost</td><td>Deletion protection in the key service; drand remains the main path</td></tr>
+  <tr><td>Escrow key misused by an insider</td><td>Worker-only access, audit at two layers, alerts; U is still needed</td></tr>
+  <tr><td>Self-hosting operators hold their own escrow key</td><td>Stated plainly in the self-hosting guide</td></tr>
+  <tr><td>Managed services cost more as usage grows</td><td>Storage quota per user; costs reviewed monthly</td></tr>
+  <tr><td>Email-link sign-in depends on email security</td><td>Sensitive actions still need the vault password; contents need it too</td></tr>
+</table></div>
+<p><strong>Still to be set:</strong> valid emergency reasons, license, and the final hosting vendors.</p>
+
+</main>
+</body>
+</html>

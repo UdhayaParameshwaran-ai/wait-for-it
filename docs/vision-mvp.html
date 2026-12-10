@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wait For It: Product Vision and MVP</title>
+<style>
+  :root { --bg:#faf8ff; --card:#fff; --text:#1c1226; --muted:#6a5f78; --line:#e3d9f2; --accent:#50125f; --tint:#f1e9fd; --warn:#fff4dc; --warnline:#e0b04a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14091d; --card:#1d1128; --text:#ede6f7; --muted:#b3a6c4; --line:#3a2a4c; --accent:#d6b8f5; --tint:#2a1a3a; --warn:#33260c; --warnline:#8a6a1f; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:40px 20px 80px; }
+  h1 { font-size:2rem; line-height:1.25; margin:0 0 4px; color:var(--accent); }
+  h2 { font-size:1.4rem; margin:48px 0 12px; padding-bottom:6px; border-bottom:2px solid var(--line); color:var(--accent); }
+  h3 { font-size:1.1rem; margin:28px 0 8px; }
+  a { color:var(--accent); }
+  .meta { color:var(--muted); margin:0 0 24px; }
+  .vision { font-size:1.35rem; border-left:5px solid var(--accent); background:var(--tint); padding:16px 20px; border-radius:6px; margin:20px 0; }
+  .note { background:var(--warn); border:1px solid var(--warnline); border-radius:8px; padding:12px 16px; margin:16px 0; }
+  nav { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 20px; }
+  nav ol { columns:2; margin:8px 0; padding-left:20px; }
+  @media (max-width:600px) { nav ol { columns:1; } }
+  .scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; background:var(--card); margin:12px 0; font-size:.95rem; }
+  th, td { border:1px solid var(--line); padding:8px 12px; text-align:left; vertical-align:top; }
+  th { background:var(--tint); }
+  .tag { display:inline-block; font-size:.72rem; font-weight:600; border:1px solid var(--warnline); background:var(--warn); border-radius:20px; padding:0 8px; margin-left:4px; white-space:nowrap; }
+  .flow { display:flex; flex-wrap:wrap; align-items:stretch; gap:8px; margin:16px 0; padding:0; list-style:none; counter-reset:s; }
+  .flow li { counter-increment:s; flex:1 1 150px; background:var(--card); border:1px solid var(--line); border-top:4px solid var(--accent); border-radius:8px; padding:10px 12px; font-size:.92rem; }
+  .flow li::before { content:counter(s); display:block; font-weight:700; color:var(--accent); }
+  ul.check { list-style:none; padding-left:4px; }
+  ul.check li::before { content:"\2610  "; color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Wait For It: Product Vision and MVP</h1>
+<p class="meta">Version 1 &middot; 8 December 2026</p>
+
+<p class="vision">Lock it today, and open it on the day you meant to.</p>
+
+<p>Wait For It is an open-source website for individuals. Its lead feature is a <strong>self-control vault</strong>: you lock a password, some text or a small file away from yourself until a date you choose. It also keeps today's <strong>timed notes</strong>, which you send to someone else to open later.</p>
+
+<div class="note">Items marked <span class="tag">Proposed</span> are details added while writing this document. They have not been agreed yet, so please check them.</div>
+
+<nav>
+  <strong>Contents</strong>
+  <ol>
+    <li><a href="#problem">Problem and users</a></li>
+    <li><a href="#today">Where we are today</a></li>
+    <li><a href="#principles">Product principles</a></li>
+    <li><a href="#scope">MVP scope</a></li>
+    <li><a href="#vault">Vault</a></li>
+    <li><a href="#notes">Notes</a></li>
+    <li><a href="#rules">Lock rules and privacy</a></li>
+    <li><a href="#emergency">Emergency access</a></li>
+    <li><a href="#promises">Long-term promises and backup</a></li>
+    <li><a href="#open">Open source and cost</a></li>
+    <li><a href="#success">Success measures</a></li>
+    <li><a href="#market">Other products</a></li>
+    <li><a href="#risks">Risks and known limits</a></li>
+    <li><a href="#questions">Still to be set</a></li>
+  </ol>
+</nav>
+
+<h2 id="problem">1. Problem and users</h2>
+<p>People often want something to be out of their own reach for a while. Willpower fails in a weak moment, and anything saved on a phone or in a password manager can be opened at once.</p>
+<p><strong>First user:</strong> anyone who wants to stop themselves from getting at something. The lead example is a student who locks a social media password until exams end. No particular country is targeted.</p>
+<div class="scroll"><table>
+  <tr><th>As a</th><th>I want to</th><th>So that</th></tr>
+  <tr><td>Student</td><td>lock my social media password until exams end</td><td>I stay off it while studying</td></tr>
+  <tr><td>Person changing a habit</td><td>lock a game or shopping account password for months</td><td>a weak evening doesn't undo my decision</td></tr>
+  <tr><td>Person planning ahead</td><td>lock text or a file for several years</td><td>I see it only when I meant to</td></tr>
+  <tr><td>Note sender</td><td>send someone a message that opens later</td><td>they get a surprise at the right moment</td></tr>
+</table></div>
+
+<h2 id="today">2. Where we are today</h2>
+<p>The current app sends timed notes only. It has a React frontend and a single-file Express and MongoDB backend, with no accounts. The browser encrypts the message, the key travels in the link, and the server withholds the encrypted text until the reveal date.</p>
+<p><strong>The new version is built on a new architecture.</strong> Existing notes and links do not need to keep working. The list below records what not to repeat.</p>
+<div class="scroll"><table>
+  <tr><th>Problem in the current code</th><th>Why it matters</th></tr>
+  <tr><td>Database and push-notification credentials remain in git history</td><td>They must be replaced, and this is essential before the code is opened to the public</td></tr>
+  <tr><td>The key is in <code>?key=</code> in the link</td><td>It is sent to the frontend host and can appear in its logs</td></tr>
+  <tr><td>Sender and receiver names are stored as plain text</td><td>They are visible before the reveal date</td></tr>
+  <tr><td>The time lock depends only on the server's clock</td><td>Whoever runs the server can open any note</td></tr>
+  <tr><td>The <code>/subscribe</code> route uses a model that doesn't exist</td><td>Every call fails</td></tr>
+  <tr><td><code>backend/node_modules</code> is committed</td><td>It bloats the repository</td></tr>
+  <tr><td>No countdown, auto-refresh or unlock notice</td><td>Recipients must remember to return and reload</td></tr>
+</table></div>
+
+<h2 id="principles">3. Product principles</h2>
+<p>When two choices conflict, these decide.</p>
+<ol>
+  <li><strong>The lock means something.</strong> No editing and no casual way to open early.</li>
+  <li><strong>Never lose a locked item.</strong> A lock that outlives our ability to open it is a failure.</li>
+  <li><strong>Only the user can read their items.</strong> We cannot read them on our own.</li>
+  <li><strong>Be honest about our powers.</strong> We state plainly what we can and cannot do.</li>
+  <li><strong>Narrow first.</strong> Do the self-control vault well before adding other uses.</li>
+</ol>
+
+<h2 id="scope">4. MVP scope</h2>
+<div class="scroll"><table>
+  <tr><th>In the first version</th><th>Not in the first version</th></tr>
+  <tr><td>
+    <ul>
+      <li>Self-control vault</li>
+      <li>Passwords, text and small files (about 25 MB each)</li>
+      <li>Password generator</li>
+      <li>Locks from 1 day to 10 years</li>
+      <li>100 MB of total storage per user</li>
+      <li>Account and recovery code for the vault</li>
+      <li>Reviewed emergency access</li>
+      <li>Delayed deletion</li>
+      <li>Download of encrypted items and an open-source opener</li>
+      <li>Timed notes, with a better design, flow and performance</li>
+      <li>Mobile-friendly website</li>
+    </ul>
+  </td><td>
+    <ul>
+      <li>Wills and secure document release</li>
+      <li>Group capsules</li>
+      <li>Large video files</li>
+      <li>Phone app</li>
+      <li>Payments</li>
+      <li>Business uses</li>
+    </ul>
+    <p>Document holding is wanted later. A will usually needs releasing on death or long inactivity rather than on a date, so it needs its own design.</p>
+  </td></tr>
+</table></div>
+
+<h2 id="vault">5. Vault</h2>
+<h3>Locking something</h3>
+<ol class="flow">
+  <li>Sign in</li>
+  <li>Create a vault password and save the recovery code (first time only)</li>
+  <li>Generate a password, type text or add a file</li>
+  <li>Choose the unlock date</li>
+  <li>Review and confirm: no edits, no early opening</li>
+  <li>Item shows as locked, with a countdown</li>
+</ol>
+<h3>The generated password</h3>
+<p>The vault creates a random password. The user sets it on the account they want to stay away from, then locks it. A password they typed themselves may be remembered, which makes the lock pointless.</p>
+<p><span class="tag">Proposed</span> Before locking, ask the user to confirm that the new password works on the target account. This avoids locking the wrong one for years.</p>
+
+<h3>Acceptance criteria</h3>
+<ul class="check">
+  <li>A signed-in user can lock a password, text or a file of up to about 25 MB.</li>
+  <li>The user can choose a date from 1 day to 10 years ahead.</li>
+  <li>Total storage is limited to 100 MB per user.</li>
+  <li>The shortest lock, longest lock, file size and storage limit can each be changed in configuration, without changing code.</li>
+  <li>The contents are encrypted on the user's device before upload.</li>
+  <li>A locked item cannot be viewed or edited before its date.</li>
+  <li>On or after the date, the user signs in and enters their vault password to open it. The recovery code is the spare if the password is forgotten.</li>
+  <li>The user can download the encrypted item at any time.</li>
+  <li>The lock screen does not mention emergency access.</li>
+  <li>Once a year, the user is asked to confirm they still have the recovery code.</li>
+  <li><span class="tag">Proposed</span> The list of items shows title, locked date, unlock date and time left.</li>
+  <li><span class="tag">Proposed</span> The user gets an email when an item unlocks.</li>
+</ul>
+
+<h2 id="notes">6. Notes</h2>
+<p>Sending a locked note to someone else stays, and stays account-free for both sides. The work is to improve its design, user flow, architecture and performance.</p>
+<ol class="flow">
+  <li>Write the note</li>
+  <li>Choose the reveal date</li>
+  <li>Copy or share the link</li>
+  <li>Recipient sees a countdown</li>
+  <li>Note opens on the date</li>
+</ol>
+<h3><span class="tag">Proposed</span> Improvements and acceptance criteria</h3>
+<ul class="check">
+  <li>The key sits after <code>#</code> in the link, so it is not sent to any server.</li>
+  <li>Notes follow the same lock limits as the vault: 1 day to 10 years.</li>
+  <li>When creating a note, the sender gets a second, private delete link and can use it to delete the note without an account.</li>
+  <li>Deletion takes 7 days and can be cancelled. The note stays closed during that time, even if its reveal date arrives.</li>
+  <li>A note is deleted automatically one day after the recipient first opens it. This period is configurable. Once opened, the note page shows when it will disappear.</li>
+  <li>A note that is never opened is deleted 30 days after its reveal time. This period is configurable.</li>
+  <li>The countdown unlocks the note without a reload.</li>
+  <li>Names are encrypted along with the message.</li>
+  <li>The reveal date cannot be in the past.</li>
+  <li>Sharing offers copy link, WhatsApp and QR code.</li>
+</ul>
+
+<h2 id="rules">7. Lock rules and privacy</h2>
+<h3>Life of a vault item</h3>
+<ol class="flow">
+  <li><strong>Locked</strong><br>No viewing or editing</li>
+  <li><strong>Unlock date</strong><br>The time lock opens</li>
+  <li><strong>Open</strong><br>The user can read and download</li>
+</ol>
+<div class="scroll"><table>
+  <tr><th>While locked, the user can</th><th>What happens</th></tr>
+  <tr><td>Request emergency access</td><td>Reviewed by a person (section 8)</td></tr>
+  <tr><td>Delete the item</td><td>A 7-day wait, cancellable. Contents are destroyed without being shown, and cleared from all backups within 30 days after that</td></tr>
+  <tr><td>Download the encrypted item</td><td>The copy still cannot be opened before the date</td></tr>
+  <tr><td>Edit or open</td><td>Not possible</td></tr>
+</table></div>
+<p><span class="tag">Proposed</span> An item waiting to be deleted stays closed, even if its unlock date arrives, unless the deletion is cancelled.</p>
+<p>Deleting removes our copies. It cannot remove a copy the user has already downloaded, which still opens on its date.</p>
+
+<h3>How the lock works, in plain terms</h3>
+<ul>
+  <li>Items are time-locked mathematically using <strong>drand</strong>, a public time-lock service run independently of us.</li>
+  <li>When an item is locked, we also create and keep a <strong>backup piece</strong>. It serves emergency access, and covers the case where drand permanently stops.</li>
+  <li>Our piece alone cannot reveal anything. The user's own secret is also needed.</li>
+  <li>Because we hold that piece, we <strong>cannot</strong> claim that nobody could ever open an item early. The accurate claim is that we release it only under the published rules.</li>
+</ul>
+<p>The lock screen stays silent about emergencies. The terms and a "How locks work" page state all of the above plainly.</p>
+
+<h3>Privacy and recovery</h3>
+<ul>
+  <li>Only the user can read their items.</li>
+  <li>The user saves a recovery code.</li>
+  <li>If the user loses both their own access and the recovery code, nobody can recover the items. Emergency access does not help here.</li>
+</ul>
+
+<h2 id="emergency">8. Emergency access</h2>
+<p>Emergency access is for real emergencies in vault items. It does not apply to notes sent to other people. It is off for every item until the user asks during the lock, and we approve.</p>
+<ol class="flow">
+  <li>User sends a request with a reason</li>
+  <li>A person reviews it and asks follow-up questions</li>
+  <li>Approved or refused</li>
+  <li>If approved, a wait of at least 72 hours</li>
+  <li>We release our piece and the user opens the item</li>
+</ol>
+<ul>
+  <li><strong>Reviewer:</strong> the owner of the service, or an AI reviewer if the owner configures one.</li>
+  <li><strong>Response time:</strong> every request is answered within one day. The 72-hour wait starts after approval.</li>
+  <li>The reviewer never sees the contents.</li>
+  <li>The valid reasons will be configured later.</li>
+  <li><span class="tag">Proposed</span> The valid reasons are published, and "I changed my mind" never counts.</li>
+  <li><span class="tag">Proposed</span> The user can cancel during the 72 hours.</li>
+  <li><span class="tag">Proposed</span> Every request and decision is recorded, and the user is emailed at each step.</li>
+  <li><span class="tag">Proposed</span> Reviewers are asked to collect no more personal detail than the decision needs.</li>
+</ul>
+
+<h2 id="promises">9. Long-term promises and backup</h2>
+<p>Some locks will run for years, so these commitments are part of the product.</p>
+<ol>
+  <li>Users can download their encrypted items at any time.</li>
+  <li>An open-source tool opens a downloaded item on its date, without us.</li>
+  <li>We give six months' notice before any shutdown.</li>
+  <li>Anything locked while the service is free stays free until it opens.</li>
+</ol>
+<h3>Backup strategy</h3>
+<ul>
+  <li>Encrypted items are kept with two independent providers.</li>
+  <li>Our backup pieces are stored separately from the items, so one break-in does not expose both.</li>
+  <li>Restoring is tested on a regular schedule.</li>
+</ul>
+<p>The providers, test frequency and tools are decided during architecture planning.</p>
+
+<h2 id="open">10. Open source and cost</h2>
+<ul>
+  <li><strong>License:</strong> to be decided later.</li>
+  <li><strong>Self-hosting:</strong> anyone can run their own copy. Its operator holds the backup pieces and reviews emergencies.</li>
+  <li><strong>Price:</strong> free for the first version. Later, charges cover only the resources used, as usage grows.</li>
+</ul>
+
+<h2 id="success">11. Success measures</h2>
+<div class="scroll"><table>
+  <tr><th>Goal</th><th><span class="tag">Proposed</span> How to measure it</th></tr>
+  <tr><td>No locked item is ever lost</td><td>Number of items that failed to open on their date (target: zero), and every scheduled restore test passing</td></tr>
+  <tr><td>People come back to lock another</td><td>Share of users who create a second lock within 90 days</td></tr>
+</table></div>
+
+<h2 id="market">12. Other products</h2>
+<p>Time capsule products are already common. A quick research pass on 8 December 2026 found these. The descriptions rest on the companies' own pages, and none of the products was tried.</p>
+<div class="scroll"><table>
+  <tr><th>Product</th><th>What it offers</th></tr>
+  <tr><td><a href="https://www.futureme.org/">FutureMe</a></td><td>Letters to the future, running since 2002</td></tr>
+  <tr><td><a href="https://lightvow.com/">LightVow</a></td><td>Media capsules opened from a browser link, with no account</td></tr>
+  <tr><td><a href="https://time-capsule.io/faq">time-capsule.io</a></td><td>Media capsules with guest contributions by QR code</td></tr>
+  <tr><td><a href="https://www.preserveu.com/">PreserveU</a></td><td>An Indian service charging per capsule</td></tr>
+  <tr><td><a href="https://timevault.drand.love/">drand timevault</a></td><td>Mathematical time-locking, aimed mainly at technical users</td></tr>
+</table></div>
+<p><strong>Gap in our knowledge:</strong> that research covered time capsules, not self-control vaults. Competitors for the lead feature still need to be checked.</p>
+
+<h2 id="risks">13. Risks and known limits</h2>
+<div class="scroll"><table>
+  <tr><th>Risk or limit</th><th><span class="tag">Proposed</span> Response</th></tr>
+  <tr><td>"Forgot password" on the target account gets around the vault</td><td>Say clearly that the vault adds friction and is not a guarantee</td></tr>
+  <tr><td>On a self-hosted copy, the person who runs it can release their own piece</td><td>Explain that self-control is weaker when you are your own operator</td></tr>
+  <tr><td>drand stops working</td><td>Use our backup piece, and monitor the service</td></tr>
+  <tr><td>drand stops after we have shut down</td><td>Decide what the shutdown process does about still-locked items</td></tr>
+  <tr><td>Answering within one day means someone must check requests every day</td><td>Alert the owner at once, and name a backup reviewer for absences</td></tr>
+  <tr><td>An AI reviewer can be argued round by someone determined to break their own lock, and the reasons they give go to the AI provider</td><td>Let the AI ask follow-up questions and recommend, with the owner approving. Tell users if AI reads their reason</td></tr>
+  <tr><td>Someone using a stolen account requests emergency access</td><td>Verify identity during review and email the owner</td></tr>
+  <tr><td>Free storage for years costs money</td><td>100 MB per user to start, configurable</td></tr>
+  <tr><td>We cannot inspect encrypted files, and anonymous notes can be used to harass</td><td>Get legal advice, publish terms and add a way to report notes</td></tr>
+  <tr><td>Personal data brings legal duties, such as India's DPDP Act if we serve people there</td><td>Publish a privacy policy and support account deletion</td></tr>
+</table></div>
+
+<h2 id="questions">14. Still to be set</h2>
+<p>Neither of these blocks architecture planning.</p>
+<ul>
+  <li>The reasons that count as a valid emergency.</li>
+  <li>The license.</li>
+</ul>
+
+<h2>Next step</h2>
+<p>Architecture planning.</p>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wait For It: Database Design</title>
+<style>
+  :root { --bg:#faf8ff; --card:#fff; --text:#1c1226; --muted:#6a5f78; --line:#e3d9f2; --accent:#50125f; --tint:#f1e9fd; --warn:#fff4dc; --warnline:#e0b04a; --edge:#8d7fa3; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14091d; --card:#1d1128; --text:#ede6f7; --muted:#b3a6c4; --line:#3a2a4c; --accent:#d6b8f5; --tint:#2a1a3a; --warn:#33260c; --warnline:#8a6a1f; --edge:#8d7fa3; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:920px; margin:0 auto; padding:40px 20px 80px; }
+  h1 { font-size:2rem; line-height:1.25; margin:0 0 4px; color:var(--accent); }
+  h2 { font-size:1.4rem; margin:48px 0 12px; padding-bottom:6px; border-bottom:2px solid var(--line); color:var(--accent); }
+  h3 { font-size:1.12rem; margin:32px 0 6px; }
+  a { color:var(--accent); }
+  code { font-size:.88em; background:var(--tint); padding:1px 5px; border-radius:4px; }
+  pre { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; overflow-x:auto; font-size:.85rem; line-height:1.5; }
+  pre code { background:none; padding:0; }
+  .meta { color:var(--muted); margin:0 0 24px; }
+  .lead { font-size:1.12rem; border-left:5px solid var(--accent); background:var(--tint); padding:14px 18px; border-radius:6px; margin:20px 0; }
+  .note { background:var(--warn); border:1px solid var(--warnline); border-radius:8px; padding:12px 16px; margin:16px 0; }
+  .why { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:6px; padding:10px 14px; margin:10px 0 4px; }
+  .why strong:first-child { color:var(--accent); }
+  nav { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 20px; }
+  nav ol { columns:2; margin:8px 0; padding-left:24px; }
+  @media (max-width:600px) { nav ol { columns:1; } }
+  .scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; background:var(--card); margin:10px 0; font-size:.9rem; }
+  th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--tint); }
+  td:first-child code, td:nth-child(2) code { white-space:nowrap; }
+  .tag { display:inline-block; font-size:.72rem; font-weight:600; border:1px solid var(--warnline); background:var(--warn); border-radius:20px; padding:0 8px; margin-left:4px; white-space:nowrap; }
+  figure { margin:20px 0; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  figcaption { color:var(--muted); font-size:.88rem; margin-top:6px; }
+  svg { width:100%; height:auto; display:block; }
+  svg .grp { fill:none; stroke:var(--line); stroke-width:1.5; }
+  svg .grp-hi { fill:var(--tint); stroke:var(--accent); stroke-width:1.5; stroke-dasharray:6 4; }
+  svg .box { fill:var(--card); stroke:var(--edge); stroke-width:1.25; }
+  svg .g { fill:var(--accent); font:600 12px system-ui,sans-serif; letter-spacing:.04em; }
+  svg .t1 { fill:var(--text); font:600 13px system-ui,sans-serif; }
+  svg .t2 { fill:var(--muted); font:11.5px system-ui,sans-serif; }
+  svg .ln { fill:none; stroke:var(--edge); stroke-width:1.25; }
+  svg .dash { stroke-dasharray:5 4; }
+  svg .head { fill:var(--edge); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Wait For It: Database Design</h1>
+<p class="meta">Version 1, for review &middot; 8 December 2026 &middot; Detail for <a href="architecture.html#data">Architecture, section 7</a></p>
+
+<p class="lead">One PostgreSQL database, split into nine schemas, one per module. The database stores only what the server must know to enforce the rules: who the user is, how big each item is, when it unlocks and what state it is in. Everything else is encrypted in the browser before it arrives.</p>
+
+<div class="note">Each table has a <strong>Why</strong> box explaining the design. Items marked <span class="tag">Proposed</span> are not yet agreed.</div>
+
+<nav>
+  <strong>Contents</strong>
+  <ol>
+    <li><a href="#principles">Design principles</a></li>
+    <li><a href="#map">Table map</a></li>
+    <li><a href="#roles">Schemas and database roles</a></li>
+    <li><a href="#account">account schema</a></li>
+    <li><a href="#vault">vault schema</a></li>
+    <li><a href="#timelock">timelock schema</a></li>
+    <li><a href="#notes">notes schema</a></li>
+    <li><a href="#emergency">emergency schema</a></li>
+    <li><a href="#deletion">deletion schema</a></li>
+    <li><a href="#escrow">escrow schema</a></li>
+    <li><a href="#audit">audit and ops schemas</a></li>
+    <li><a href="#operations">How the main actions use the tables</a></li>
+    <li><a href="#leak">What a database leak would reveal</a></li>
+    <li><a href="#decisions">Cross-cutting decisions</a></li>
+    <li><a href="#later">Left out on purpose</a></li>
+    <li><a href="#notindb">What is not in the database</a></li>
+    <li><a href="#questions">Settled retention and privacy choices</a></li>
+  </ol>
+</nav>
+
+<!-- 1 -->
+<h2 id="principles">1. Design principles</h2>
+<ol>
+  <li><strong>Store the minimum in plain form.</strong> A column is readable by the server only if the server needs it to enforce a rule (quota, unlock time, status). Titles, item types, file names and note text are encrypted.</li>
+  <li><strong>The database guards the rules too.</strong> Check constraints, foreign keys and unique indexes stop impossible states even if application code has a bug.</li>
+  <li><strong>Each fact is stored once.</strong> A value that can be found elsewhere is not copied, so two places can never disagree. The one deliberate exception is explained where it occurs.</li>
+  <li><strong>No tables before they are needed.</strong> The design covers the first version. Later features are added as new tables or columns without reshaping existing ones (<a href="#later">section 15</a>).</li>
+  <li><strong>Each module owns its schema.</strong> Other modules go through its service, never its tables.</li>
+  <li><strong>The most sensitive data is fenced off.</strong> Escrow pieces live in their own schema that the API cannot read.</li>
+  <li><strong>Deletion is real.</strong> Rows and files are removed, not hidden with a flag. Only ID-based records (audit, deletion history) remain.</li>
+  <li><strong>Derive what can be derived.</strong> "Open" is not stored; it is true when the unlock time has passed.</li>
+</ol>
+
+<!-- 2 -->
+<h2 id="map">2. Table map</h2>
+<figure>
+<svg viewBox="0 0 860 530" role="img" aria-label="Fifteen tables in nine schemas">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="head" d="M0 0L10 5L0 10z"/></marker></defs>
+  <!-- groups -->
+  <rect class="grp" x="10" y="20" width="240" height="320" rx="10"/><text class="g" x="22" y="40">ACCOUNT</text>
+  <rect class="grp" x="290" y="20" width="260" height="90" rx="10"/><text class="g" x="302" y="40">VAULT</text>
+  <rect class="grp" x="290" y="130" width="260" height="160" rx="10"/><text class="g" x="302" y="150">EMERGENCY</text>
+  <rect class="grp" x="290" y="310" width="260" height="90" rx="10"/><text class="g" x="302" y="330">NOTES</text>
+  <rect class="grp" x="290" y="420" width="260" height="90" rx="10"/><text class="g" x="302" y="440">OPS</text>
+  <rect class="grp" x="600" y="20" width="250" height="90" rx="10"/><text class="g" x="612" y="40">TIMELOCK</text>
+  <rect class="grp-hi" x="600" y="130" width="250" height="100" rx="10"/><text class="g" x="612" y="150">ESCROW (fenced off)</text>
+  <rect class="grp" x="600" y="250" width="250" height="90" rx="10"/><text class="g" x="612" y="270">DELETION</text>
+  <rect class="grp" x="600" y="360" width="250" height="90" rx="10"/><text class="g" x="612" y="380">AUDIT</text>
+  <!-- edges: all are foreign keys -->
+  <path class="ln" d="M240 82H298" marker-end="url(#ar)"/>
+  <path class="ln" d="M420 104V168" marker-end="url(#ar)"/>
+  <path class="ln" d="M420 214V228" marker-end="url(#ar)"/>
+  <path class="ln" d="M540 82H608" marker-end="url(#ar)"/>
+  <path class="ln" d="M540 372H575V96H608" marker-end="url(#ar)"/>
+  <path class="ln" d="M665 168V106" marker-end="url(#ar)"/>
+  <path class="ln" d="M785 168V106" marker-end="url(#ar)"/>
+  <!-- account tables -->
+  <rect class="box" x="20" y="60" width="220" height="44" rx="6"/><text class="t1" x="32" y="78">users</text><text class="t2" x="32" y="95">id, email, role</text>
+  <rect class="box" x="20" y="114" width="220" height="44" rx="6"/><text class="t1" x="32" y="132">auth_identities</text><text class="t2" x="32" y="149">Google or email, linked to a user</text>
+  <rect class="box" x="20" y="168" width="220" height="44" rx="6"/><text class="t1" x="32" y="186">sessions</text><text class="t2" x="32" y="203">hashed token, linked to a user</text>
+  <rect class="box" x="20" y="222" width="220" height="44" rx="6"/><text class="t1" x="32" y="240">vault_keys</text><text class="t2" x="32" y="257">wrapped master key, twice</text>
+  <rect class="box" x="20" y="276" width="220" height="44" rx="6"/><text class="t1" x="32" y="294">sign_in_tokens</text><text class="t2" x="32" y="311">hashed email-link token</text>
+  <!-- vault -->
+  <rect class="box" x="300" y="60" width="240" height="44" rx="6"/><text class="t1" x="312" y="78">items</text><text class="t2" x="312" y="95">owner, file, wrapped U</text>
+  <!-- emergency -->
+  <rect class="box" x="300" y="170" width="240" height="44" rx="6"/><text class="t1" x="312" y="188">requests</text><text class="t2" x="312" y="205">item, status, decision, deadlines</text>
+  <rect class="box" x="300" y="230" width="240" height="44" rx="6"/><text class="t1" x="312" y="248">messages</text><text class="t2" x="312" y="265">reason and follow-up questions</text>
+  <!-- notes -->
+  <rect class="box" x="300" y="350" width="240" height="44" rx="6"/><text class="t1" x="312" y="368">notes</text><text class="t2" x="312" y="385">encrypted text, delete token</text>
+  <!-- ops -->
+  <rect class="box" x="300" y="460" width="240" height="44" rx="6"/><text class="t1" x="312" y="478">checks</text><text class="t2" x="312" y="495">backup, restore and drand results</text>
+  <!-- timelock -->
+  <rect class="box" x="610" y="60" width="230" height="44" rx="6"/><text class="t1" x="622" y="78">locks</text><text class="t2" x="622" y="95">locked T, drand round, unlock time</text>
+  <!-- escrow -->
+  <rect class="box" x="610" y="168" width="110" height="44" rx="6"/><text class="t1" x="622" y="186">shares</text><text class="t2" x="622" y="203">spare T</text>
+  <rect class="box" x="730" y="168" width="110" height="44" rx="6"/><text class="t1" x="742" y="186">releases</text><text class="t2" x="742" y="203">T, when allowed</text>
+  <!-- deletion -->
+  <rect class="box" x="610" y="286" width="230" height="44" rx="6"/><text class="t1" x="622" y="304">requests</text><text class="t2" x="622" y="321">target, 7-day wait, outcome</text>
+  <!-- audit -->
+  <rect class="box" x="610" y="396" width="230" height="44" rx="6"/><text class="t1" x="622" y="414">events</text><text class="t2" x="622" y="431">insert-only security log</text>
+</svg>
+<figcaption>Arrows are foreign keys. Items and notes both point to a lock, and both escrow tables point to the same lock. Deletion requests and audit events link by ID only, because they must outlive what they describe. Every module writes audit events; those lines are left out.</figcaption>
+</figure>
+
+<!-- 3 -->
+<h2 id="roles">3. Schemas and database roles</h2>
+<p>The apps connect as different database users with different permissions. A bug or injection in the API is limited to what the API role can do.</p>
+<div class="scroll"><table>
+  <tr><th>Schema</th><th><code>api</code> role</th><th><code>worker</code> role</th><th><code>migrator</code> role</th></tr>
+  <tr><td>account, vault, timelock, notes, emergency, deletion</td><td>Read and write</td><td>Read and write</td><td rowspan="5">Owns every schema; the only role that can change table structure. Used only by the deploy step.</td></tr>
+  <tr><td>escrow.shares</td><td><strong>Insert only</strong>, cannot read</td><td>Read, delete</td></tr>
+  <tr><td>escrow.releases</td><td>Read</td><td>Insert, delete</td></tr>
+  <tr><td>audit.events</td><td>Insert only</td><td>Insert; delete only past the retention period</td></tr>
+  <tr><td>ops.checks</td><td>Read</td><td>Read and write</td></tr>
+</table></div>
+<div class="why"><strong>Why separate roles:</strong> the spare time keys are the most sensitive thing we hold. Because the API can write them but never read them, even a complete takeover of the API cannot pull them out. The audit log cannot be edited by the app, so it stays trustworthy.</div>
+<div class="why"><strong>Why schemas instead of separate databases:</strong> one database keeps transactions, backups and operations simple, while schemas and roles still give clear borders. The escrow schema is also dumped and backed up separately (architecture section 14).</div>
+
+<!-- 4 -->
+<h2 id="account">4. account schema</h2>
+
+<h3>account.users</h3>
+<p>One row per person.</p>
+<div class="scroll"><table>
+  <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
+  <tr><td><code>id</code></td><td><code>uuid</code> PK</td><td>UUIDv7</td></tr>
+  <tr><td><code>email</code></td><td><code>citext</code> unique</td><td>Case-insensitive, so Asha@x.com and asha@x.com are one account</td></tr>
+  <tr><td><code>email_verified_at</code></td><td><code>timestamptz</code></td><td>Set by the first email link or by Google</td></tr>
+  <tr><td><code>role</code></td><td><code>text</code> check: <code>user | owner</code></td><td>Default <code>user</code></td></tr>
+  <tr><td><code>vault_setup_at</code></td><td><code>timestamptz</code> null</td><td>Null until a vault password and recovery code exist</td></tr>
+  <tr><td><code>last_recovery_check_at</code></td><td><code>timestamptz</code> null</td><td>Drives the yearly reminder</td></tr>
+  <tr><td><code>created_at</code>, <code>updated_at</code></td><td><code>timestamptz</code></td><td></td></tr>
+</table></div>
+<div class="why"><strong>Why so little:</strong> no name, phone or address, because the product doesn't need them. Less personal data means less to protect and less to leak. Keys live in a separate table (below) so this table, which is read on every request, never carries secrets.</div>
+
+<h3>account.auth_identities</h3>
+<p>The ways a user can sign in.</p>
+<div class="scroll"><table>
+  <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
+  <tr><td><code>id</code></td><td><code>uuid</code> PK</td><td></td></tr>
+  <tr><td><code>user_id</code></td><td><code>uuid</code> FK &rarr; users</td><td>Cascade on delete</td></tr>
+  <tr><td><code>provider</code></td><td><code>text</code> check: <code>email | google</code></td><td></td></tr>
+  <tr><td><code>provider_subject</code></td><td><code>text</code> null</td><td>Google's permanent account ID. Null for email, which uses <code>users.email</code></td></tr>
+  <tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td></td></tr>
+</table></div>
+<p><strong>Constraints:</strong> <code>google</code> requires <code>provider_subject</code>; <code>email</code> requires it to be null. Unique (<code>provider</code>, <code>provider_subject</code>); unique (<code>user_id</code>, <code>provider</code>).</p>
+<div class="why"><strong>Why a separate table:</strong> one person can sign in with both email and Google and still have one account and one vault. Google is matched on its permanent account ID, not the email, because an email address on a Google account can change. New providers, such as passkeys later, are new rows, not new columns.</div>
+<div class="why"><strong>Why the email identity stores no address:</strong> the address already lives in <code>users.email</code>. Storing it twice would mean two places to update when it changes.</div>
+
+<h3>account.sign_in_tokens</h3>
+<p>Pending email links.</p>
+<div class="scroll"><table>
+  <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
+  <tr><td><code>token_hash</code></td><td><code>bytea</code> PK</td><td>SHA-256 of the token in the email</td></tr>
+  <tr><td><code>email</code></td><td><code>citext</code></td><td>No user link: the person may be signing up</td></tr>
+  <tr><td><code>expires_at</code></td><td><code>timestamptz</code></td><td>15 minutes <span class="tag">Proposed</span>; indexed for clean-up</td></tr>
+  <tr><td><code>used_at</code></td><td><code>timestamptz</code> null</td><td>Set on use; a used token is refused</td></tr>
+  <tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td></td></tr>
+</table></div>
+<div class="why"><strong>Why store a hash:</strong> if the database leaked, the hashes could not be turned back into working sign-in links. A fast hash is enough because the token is 256 random bits; it cannot be guessed, unlike a password.</div>
+
+<h3>account.sessions</h3>
+<div class="scroll"><table>
+  <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
+  <tr><td><code>id</code></td><td><code>uuid</code> PK</td><td>Shown in "your devices"; not the secret</td></tr>
+  <tr><td><code>token_hash</code></td><td><code>bytea</code> unique</td><td>SHA-256 of the cookie value</td></tr>
+  <tr><td><code>user_id</code></td><td><code>uuid</code> FK &rarr; users</td><td>Cascade; indexed</td></tr>
+  <tr><td><code>created_at</code>, <code>last_seen_at</code></td><td><code>timestamptz</code></td><td><code>last_seen_at</code> updated at most once a minute, to limit writes</td></tr>
+  <tr><td><code>expires_at</code></td><td><code>timestamptz</code></td><td>Indexed for clean-up</td></tr>
+  <tr><td><code>recent_auth_at</code></td><td><code>timestamptz</code></td><td>Admin pages require a recent sign-in</td></tr>
+  <tr><td><code>device_label</code></td><td><code>text</code></td><td>Short browser and system name, e.g. "Chrome on Android". No IP address is stored</td></tr>
+</table></div>
+<div class="why"><strong>Why sessions in the database instead of JWT tokens:</strong> a database session can be ended instantly, which "sign out of all devices" and a stolen-account response both need. A JWT stays valid until it expires. At our size, one indexed lookup per request costs nothing noticeable.</div>
+
+<h3>account.vault_keys</h3>
+<p>One row per user who has set up the vault.</p>
+<div class="scroll"><table>
+  <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
+  <tr><td><code>user_id</code></td><td><code>uuid</code> PK, FK &rarr; users</td><td>One-to-one</td></tr>
+  <tr><td><code>kdf_algorithm</code></td><td><code>text</code></td><td><code>argon2id</code></td></tr>
+  <tr><td><code>kdf_params</code></td><td><code>jsonb</code></td><td>Memory, iterations, parallelism</td></tr>
+  <tr><td><code>kdf_salt</code></td><td><code>bytea</code></td><td>Random per user</td></tr>
+  <tr><td><code>master_key_by_password</code></td><td><code>bytea</code></td><td>M, encrypted with the vault password key</td></tr>
+  <tr><td><code>master_key_by_recovery</code></td><td><code>bytea</code></td><td>M, encrypted with the recovery code key</td></tr>
+  <tr><td><code>password_proof_hash</code></td><td><code>bytea</code></td><td>Checks the vault password for sensitive actions, without learning anything that opens M</td></tr>
+  <tr><td><code>key_version</code></td><td><code>int</code></td><td>Increases on each password or recovery change</td></tr>
+  <tr><td><code>updated_at</code></td><td><code>timestamptz</code></td><td></td></tr>
+</table></div>
+<div class="why"><strong>Why its own table:</strong> keeps key material out of the hot <code>users</code> row, so it is never loaded or serialised by accident. Changing the vault password re-encrypts M and rewrites only this row; no item changes.</div>
+<div class="why"><strong>Why the Argon2 settings are stored per user:</strong> devices get faster over the years. Storing the settings lets us raise them for new passwords while old ones still open.</div>
+
+<!-- 5 -->
+<h2 id="vault">5. vault schema</h2>
+<h3>vault.items</h3>
+<div class="scroll"><table>
+  <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
+  <tr><td><code>id</code></td><td><code>uuid</code> PK</td><td></td></tr>
+  <tr><td><code>user_id</code></td><td><code>uuid</code> FK &rarr; users</td><td><strong>Restrict</strong> on delete</td></tr>
+  <tr><td><code>status</code></td><td><code>text</code> check: <code>uploading | locked | deletion_pending</code></td><td></td></tr>
+  <tr><td><code>lock_id</code></td><td><code>uuid</code> null, unique, FK &rarr; timelock.locks</td><td>Set when the lock is confirmed</td></tr>
+  <tr><td><code>size_bytes</code></td><td><code>bigint</code></td><td>Encrypted size; needed for the quota. Check &gt; 0</td></tr>
+  <tr><td><code>storage_key</code></td><td><code>text</code> unique</td><td>Random object path; contains no user ID</td></tr>
+  <tr><td><code>content_sha256</code></td><td><code>bytea</code></td><td>Checksum of the encrypted file, used by the daily copy check</td></tr>
+  <tr><td><code>encrypted_meta</code></td><td><code>bytea</code></td><td>Title, kind (password, text, file), file name and type, all encrypted</td></tr>
+  <tr><td><code>wrapped_user_share</code></td><td><code>bytea</code></td><td>U, encrypted with M</td></tr>
+  <tr><td><code>upload_expires_at</code></td><td><code>timestamptz</code> null</td><td>An unfinished upload is cleaned up after this</td></tr>
+  <tr><td><code>unlock_notified_at</code></td><td><code>timestamptz</code> null</td><td>Makes the unlock email send once</td></tr>
+  <tr><td><code>created_at</code>, <code>updated_at</code></td><td><code>timestamptz</code></td><td></td></tr>
+</table></div>
+<p><strong>Constraints:</strong> <code>status = 'uploading'</code> requires <code>upload_expires_at</code>; <code>status = 'locked'</code> requires <code>lock_id</code>.<br>
+<strong>Indexes:</strong> (<code>user_id</code>, <code>created_at desc</code>) for the list; (<code>upload_expires_at</code>) where <code>status = 'uploading'</code> for clean-up.</p>
+<div class="why"><strong>Why the title and kind are encrypted:</strong> the server never needs them. If the database leaked, an attacker would see that a user has three items of certain sizes, not that one is called "Instagram password". The cost: the list shows titles only after the vault password is entered.</div>
+<div class="why"><strong>Why the lock is in another table:</strong> notes are locked the same way. Keeping the lock in one shared table means one set of columns, one piece of code and one place for escrow to point to. See <a href="#timelock">section 6</a>.</div>
+<div class="why"><strong>Why "open" is not a status:</strong> an item becomes openable the moment its lock's time passes, or when a release exists for its lock. Storing "open" would need a job flipping rows on time and would sometimes be wrong. Deriving it is always right.</div>
+<div class="why"><strong>Why <code>uploading</code> exists:</strong> the browser uploads the file straight to storage, then confirms. The row exists first so the upload link can be tied to it; unconfirmed rows and their files are removed when they expire.</div>
+<div class="why"><strong>Why restrict instead of cascade on the user link:</strong> deleting a user must never silently delete their items in one statement. Account deletion goes through the deletion process, which removes files, escrow pieces and rows in the right order.</div>
+<div class="why"><strong>Why the file is not in the database:</strong> files up to 25 MB would bloat the database, slow its backups and cost far more than object storage. Small items such as passwords use the same path, so there is one way to store, copy and check content.</div>
+
+<!-- 6 -->
+<h2 id="timelock">6. timelock schema</h2>
+<h3>timelock.locks</h3>
+<p>One row per lock. Each vault item and each note has exactly one.</p>
+<div class="scroll"><table>
+  <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
+  <tr><td><code>id</code></td><td><code>uuid</code> PK</td><td></td></tr>
+  <tr><td><code>format_version</code></td><td><code>smallint</code></td><td>Which encryption scheme was used, so it can change later without breaking old locks</td></tr>
+  <tr><td><code>tlock_time_share</code></td><td><code>bytea</code></td><td>T, locked to the drand round</td></tr>
+  <tr><td><code>drand_chain</code></td><td><code>text</code></td><td>Which drand network; its details are in configuration</td></tr>
+  <tr><td><code>drand_round</code></td><td><code>bigint</code></td><td>The round that opens T</td></tr>
+  <tr><td><code>unlock_at</code></td><td><code>timestamptz</code></td><td>The same moment as a time</td></tr>
+  <tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td></td></tr>
+</table></div>
+<p><strong>Constraints:</strong> <code>unlock_at &gt; created_at</code>. <strong>Index:</strong> (<code>unlock_at</code>), for the unlock-notice job and the drand fallback check.</p>
+<div class="why"><strong>Why <code>unlock_at</code> is stored, the one deliberate copy:</strong> it can be worked out from the round number, so strictly it is a duplicate. It is kept because "locks opening in the next minute" must be a fast indexed query, and the database cannot index a calculation that needs drand's settings. Both are written once, together, and never change, so they cannot drift apart.</div>
+<div class="why"><strong>Why drand network details are not a table:</strong> there is one network today. Its public key, start time and round length sit in configuration. If a second network is ever used, a small table can replace the text column.</div>
+<div class="why"><strong>Why the lock is never edited:</strong> a lock is written once and deleted with its item or note. Not editing matches the product rule that a locked item cannot be changed.</div>
+
+<!-- 7 -->
+<h2 id="notes">7. notes schema</h2>
+<h3>notes.notes</h3>
+<div class="scroll"><table>
+  <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
+  <tr><td><code>id</code></td><td><code>uuid</code> PK</td><td>Part of the link</td></tr>
+  <tr><td><code>status</code></td><td><code>text</code> check: <code>active | deletion_pending</code></td><td></td></tr>
+  <tr><td><code>lock_id</code></td><td><code>uuid</code> unique, FK &rarr; timelock.locks</td><td>Its unlock time is the reveal time on the countdown</td></tr>
+  <tr><td><code>ciphertext</code></td><td><code>bytea</code></td><td>Message and both names, encrypted. Size limited in configuration</td></tr>
+  <tr><td><code>delete_token_hash</code></td><td><code>bytea</code></td><td>SHA-256 of the private delete link's token</td></tr>
+  <tr><td><code>opened_at</code></td><td><code>timestamptz</code> null</td><td>First time the note was fetched on or after its reveal time. Set once, never changed</td></tr>
+  <tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td></td></tr>
+</table></div>
+<div class="why"><strong>Why there is no user column:</strong> notes are account-free for both sides. The private delete link proves the sender, so no account is needed.</div>
+<div class="why"><strong>Why the text is stored in the row, unlike vault files:</strong> notes are short text. One database read serves the whole page, which keeps the note page fast, and notes are covered by the database backup.</div>
+<div class="why"><strong>Why notes disappear one day after they are first opened:</strong> a note is a moment, not an archive, and the recipient gets a full day with it from the moment they open it. Keeping it short limits what we hold. The day is a setting, so it can change without code.</div>
+<div class="why"><strong>Why <code>opened_at</code> is stored:</strong> unlike the reveal time, the moment of first opening cannot be worked out from anything else. It is set by the first fetch on or after the reveal time, using "set only if still empty", so later opens never extend the day. A fetch before the reveal time returns no content and does not count.</div>
+<div class="why"><strong>Why a fetch counts as opening:</strong> the server cannot see whether the browser decrypted the note, so the first fetch of the content is the best signal it has. Link previews in WhatsApp and similar apps don't run the page's code, so they don't fetch the content and don't start the day.</div>
+<div class="why"><strong>Notes that are never opened</strong> are deleted 30 days after the reveal time, also configurable. Without this, a lost link would keep a note stored for ever.</div>
+
+<!-- 7 -->
+<h2 id="emergency">8. emergency schema</h2>
+<h3>emergency.requests</h3>
+<div class="scroll"><table>
+  <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
+  <tr><td><code>id</code></td><td><code>uuid</code> PK</td><td></td></tr>
+  <tr><td><code>item_id</code></td><td><code>uuid</code> FK &rarr; vault.items</td><td>Restrict. The requester is the item's owner, found through the item</td></tr>
+  <tr><td><code>status</code></td><td><code>text</code> check: <code>submitted | in_review | approved | refused | cancelled | released</code></td><td></td></tr>
+  <tr><td><code>reason_category</code></td><td><code>text</code></td><td>From the configured list of valid reasons</td></tr>
+  <tr><td><code>answer_due_at</code></td><td><code>timestamptz</code></td><td>Submission time + 1 day</td></tr>
+  <tr><td><code>ai_recommendation</code></td><td><code>text</code> check: <code>approve | refuse | unsure</code> null</td><td>Only when the AI reviewer is on</td></tr>
+  <tr><td><code>decided_by</code></td><td><code>uuid</code> null, FK &rarr; users</td><td>The owner who decided</td></tr>
+  <tr><td><code>decided_at</code>, <code>decision_note</code></td><td><code>timestamptz</code>, <code>text</code></td><td></td></tr>
+  <tr><td><code>release_at</code></td><td><code>timestamptz</code> null</td><td>Approval time + 72 hours: when the release is due. The actual release time is in <code>escrow.releases</code></td></tr>
+  <tr><td><code>created_at</code>, <code>updated_at</code></td><td><code>timestamptz</code></td><td></td></tr>
+</table></div>
+<p><strong>Constraints:</strong> <code>approved</code> requires <code>release_at</code>; <code>approved</code> or <code>refused</code> requires <code>decided_by</code>.<br>
+<strong>Indexes:</strong> unique (<code>item_id</code>) where status is <code>submitted</code>, <code>in_review</code> or <code>approved</code>, so one item has at most one active request; (<code>status</code>, <code>answer_due_at</code>) for the review queue and the overdue alert.</p>
+<div class="why"><strong>Why <code>answer_due_at</code> is stored:</strong> it turns the "answered within one day" promise into a simple query, for the reviewer's queue and for the alert at 12 hours.</div>
+<div class="why"><strong>Why one active request per item:</strong> stops someone flooding the reviewer with repeated requests for the same item.</div>
+<div class="why"><strong>Why no <code>user_id</code> column:</strong> the item already says who owns it. A second copy could point to a different person by mistake.</div>
+
+<h3>emergency.messages</h3>
+<div class="scroll"><table>
+  <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
+  <tr><td><code>id</code></td><td><code>uuid</code> PK</td><td></td></tr>
+  <tr><td><code>request_id</code></td><td><code>uuid</code> FK &rarr; requests</td><td>Cascade; indexed with <code>created_at</code></td></tr>
+  <tr><td><code>author</code></td><td><code>text</code> check: <code>user | reviewer | ai</code></td><td></td></tr>
+  <tr><td><code>body</code></td><td><code>text</code></td><td>Reason, follow-up questions and answers</td></tr>
+  <tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td></td></tr>
+</table></div>
+<div class="why"><strong>Why a separate messages table:</strong> a review is a conversation with follow-up questions, not one field. The reasons can be personal, such as medical details, so message text is deleted 90 days after the decision, while the request row and audit events remain as the record.</div>
+
+<!-- 8 -->
+<h2 id="deletion">9. deletion schema</h2>
+<h3>deletion.requests</h3>
+<div class="scroll"><table>
+  <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
+  <tr><td><code>id</code></td><td><code>uuid</code> PK</td><td></td></tr>
+  <tr><td><code>target_type</code></td><td><code>text</code> check: <code>vault_item | note | account</code></td><td></td></tr>
+  <tr><td><code>target_id</code></td><td><code>uuid</code></td><td>No foreign key</td></tr>
+  <tr><td><code>requested_by</code></td><td><code>uuid</code> null</td><td>Null when a note's delete link was used</td></tr>
+  <tr><td><code>requested_at</code>, <code>execute_at</code></td><td><code>timestamptz</code></td><td><code>execute_at</code> = request + 7 days</td></tr>
+  <tr><td><code>cancelled_at</code>, <code>completed_at</code></td><td><code>timestamptz</code> null</td><td>Never both</td></tr>
+</table></div>
+<p><strong>Indexes:</strong> unique (<code>target_type</code>, <code>target_id</code>) while pending; (<code>execute_at</code>) while pending, for the deletion job.</p>
+<div class="why"><strong>Why its own table instead of a "deleted" column:</strong> the record must outlive what it deletes, as proof the deletion happened. It also keeps the history of cancelled attempts and handles items, notes and whole accounts in one place.</div>
+<div class="why"><strong>Why no foreign key:</strong> a foreign key would either block the deletion or vanish with it. The ID is enough.</div>
+
+<!-- 9 -->
+<h2 id="escrow">10. escrow schema</h2>
+<h3>escrow.shares</h3>
+<div class="scroll"><table>
+  <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
+  <tr><td><code>lock_id</code></td><td><code>uuid</code> PK, FK &rarr; timelock.locks</td><td>One spare per lock</td></tr>
+  <tr><td><code>ciphertext</code></td><td><code>bytea</code></td><td>T, encrypted in the browser to the escrow public key</td></tr>
+  <tr><td><code>escrow_key_id</code></td><td><code>text</code></td><td>Which key-service key version encrypted it</td></tr>
+  <tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td></td></tr>
+</table></div>
+
+<h3>escrow.releases</h3>
+<div class="scroll"><table>
+  <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
+  <tr><td><code>id</code></td><td><code>uuid</code> PK</td><td></td></tr>
+  <tr><td><code>lock_id</code></td><td><code>uuid</code> unique, FK &rarr; timelock.locks</td><td>At most one release per lock</td></tr>
+  <tr><td><code>reason</code></td><td><code>text</code> check: <code>emergency | drand_unavailable</code></td><td></td></tr>
+  <tr><td><code>emergency_request_id</code></td><td><code>uuid</code> null, FK &rarr; emergency.requests</td><td>Required when the reason is <code>emergency</code></td></tr>
+  <tr><td><code>time_share</code></td><td><code>bytea</code></td><td>T in plain form</td></tr>
+  <tr><td><code>released_at</code></td><td><code>timestamptz</code></td><td>The only place the release time is stored</td></tr>
+</table></div>
+<div class="why"><strong>Why a separate, fenced schema:</strong> these are our spare copies of every time key. The API can add one when an item is locked but can never read one back, and only the worker can use the escrow key service to decrypt. See <a href="#roles">section 3</a>.</div>
+<div class="why"><strong>Why plain T in <code>releases</code> is acceptable:</strong> a release only happens when opening is already allowed. For a drand outage, T would have been public from drand anyway. U is still needed in every case, and we never hold it.</div>
+<div class="why"><strong>Why escrow points to the lock, not to the item or note:</strong> the spare belongs to the lock. Pointing there gives one kind of target and a real foreign key, instead of "an item or a note" that the database cannot check. A foreign key reveals nothing secret, so it is safe across the fence. A daily check still confirms every lock has a spare.</div>
+
+<!-- 10 -->
+<h2 id="audit">11. audit and ops schemas</h2>
+<h3>audit.events</h3>
+<div class="scroll"><table>
+  <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
+  <tr><td><code>id</code></td><td><code>uuid</code> PK</td><td>UUIDv7, so sorted by time</td></tr>
+  <tr><td><code>occurred_at</code></td><td><code>timestamptz</code></td><td></td></tr>
+  <tr><td><code>actor_type</code></td><td><code>text</code> check: <code>user | owner | system | ai | anonymous</code></td><td></td></tr>
+  <tr><td><code>actor_id</code></td><td><code>uuid</code> null</td><td></td></tr>
+  <tr><td><code>action</code></td><td><code>text</code></td><td>From a fixed list in code, e.g. <code>vault.item.locked</code>, <code>escrow.released</code></td></tr>
+  <tr><td><code>target_type</code>, <code>target_id</code></td><td></td><td></td></tr>
+  <tr><td><code>outcome</code></td><td><code>text</code> check: <code>success | denied | failed</code></td><td></td></tr>
+  <tr><td><code>request_id</code></td><td><code>text</code></td><td>Links to the logs</td></tr>
+  <tr><td><code>details</code></td><td><code>jsonb</code></td><td>Small context; never secrets or emails</td></tr>
+</table></div>
+<p><strong>Protection:</strong> the app roles may only insert, and a trigger rejects updates and deletes. <strong>Indexes:</strong> (<code>target_type</code>, <code>target_id</code>, <code>occurred_at</code>), (<code>actor_id</code>, <code>occurred_at</code>).</p>
+<div class="why"><strong>Why insert-only and no foreign keys:</strong> an audit log that can be edited proves nothing, and it must survive the deletion of the things it describes. It holds IDs, not emails, so after an account is deleted the events no longer identify a person.</div>
+
+<h3>ops.checks</h3>
+<div class="scroll"><table>
+  <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
+  <tr><td><code>id</code></td><td><code>uuid</code> PK</td><td></td></tr>
+  <tr><td><code>kind</code></td><td><code>text</code> check: <code>copy_check | restore_test | drand_health | escrow_check</code></td><td></td></tr>
+  <tr><td><code>started_at</code>, <code>finished_at</code></td><td><code>timestamptz</code></td><td></td></tr>
+  <tr><td><code>outcome</code></td><td><code>text</code> check: <code>passed | failed</code></td><td></td></tr>
+  <tr><td><code>details</code></td><td><code>jsonb</code></td><td>Counts, problem IDs</td></tr>
+</table></div>
+<div class="why"><strong>Why store check results:</strong> "no locked item is ever lost" is the main success measure. Storing every check gives proof over time, and alerts can fire on a failed or missing check.</div>
+<p><strong>Job queue:</strong> pg-boss creates and manages its own <code>pgboss</code> schema. We don't design those tables.</p>
+
+<!-- 11 -->
+<h2 id="operations">12. How the main actions use the tables</h2>
+<div class="scroll"><table>
+  <tr><th>Action</th><th>Tables, in one transaction unless noted</th></tr>
+  <tr><td>Start locking a file</td><td>Insert <code>vault.items</code> as <code>uploading</code> after a quota check; return an upload link</td></tr>
+  <tr><td>Confirm the lock</td><td>Insert <code>timelock.locks</code> and <code>escrow.shares</code>; set the item to <code>locked</code> with its <code>lock_id</code>; insert <code>audit.events</code>; queue the unlock notice</td></tr>
+  <tr><td>Open after the date</td><td>Read <code>account.vault_keys</code>, the item and its lock; everything else happens in the browser. Audit the open</td></tr>
+  <tr><td>Request deletion</td><td>Item to <code>deletion_pending</code>; insert <code>deletion.requests</code>; audit; queue the job</td></tr>
+  <tr><td>Deletion runs (worker)</td><td>Delete the lock's <code>escrow.shares</code> and any <code>escrow.releases</code> row, then the stored file at both providers, then the item row, then the lock; set <code>completed_at</code>; audit. Each step can be safely repeated if interrupted</td></tr>
+  <tr><td>Emergency request</td><td>Insert <code>emergency.requests</code> and the first message; audit; alert the reviewer</td></tr>
+  <tr><td>Release (worker, after 72 hours)</td><td>Decrypt the share via the key service; insert <code>escrow.releases</code>; set the request to <code>released</code>; audit</td></tr>
+  <tr><td>Create a note</td><td>Insert <code>timelock.locks</code>, <code>notes.notes</code> and <code>escrow.shares</code>; audit</td></tr>
+  <tr><td>Open a note</td><td>Read the note and its lock; on or after the reveal time, set <code>opened_at</code> if it is still empty</td></tr>
+  <tr><td>Note expires (worker)</td><td>One day after <code>opened_at</code>, or 30 days after the reveal time if never opened: delete its escrow rows, the note, then the lock; audit</td></tr>
+</table></div>
+<div class="why"><strong>Why state changes check the current state:</strong> every change is written as "change it only if it is still in the expected state", for example <code>UPDATE … SET status = 'deletion_pending' WHERE id = $1 AND status = 'locked'</code>. If two requests race, such as a double click, only one succeeds and the other gets a clear error.</div>
+
+<!-- 12 -->
+<h2 id="leak">13. What a database leak would reveal</h2>
+<div class="scroll"><table>
+  <tr><th>An attacker could see</th><th>An attacker could not see</th></tr>
+  <tr><td>
+    <ul>
+      <li>Users' email addresses and sign-in methods</li>
+      <li>How many items each user has, their sizes and unlock times</li>
+      <li>Note reveal times</li>
+      <li>Emergency requests and recent reason messages</li>
+      <li>Audit history</li>
+    </ul>
+  </td><td>
+    <ul>
+      <li>Any item content, title or kind</li>
+      <li>Any note text or names</li>
+      <li>Passwords, sign-in links or sessions they could use</li>
+      <li>Spare time keys, which need the separate key service</li>
+      <li>Anything early: U is never in the database in usable form</li>
+    </ul>
+  </td></tr>
+</table></div>
+
+<!-- 13 -->
+<h2 id="decisions">14. Cross-cutting decisions</h2>
+<div class="scroll"><table>
+  <tr><th>Decision</th><th>Why</th></tr>
+  <tr><td>IDs are UUIDv7</td><td>Random enough that links can't be guessed, and sorted by time so indexes stay efficient</td></tr>
+  <tr><td>All times are <code>timestamptz</code>, stored in UTC</td><td>No time-zone bugs; the browser shows local time</td></tr>
+  <tr><td>Binary data as <code>bytea</code>, not base64 text</td><td>About a quarter smaller and no encoding mistakes</td></tr>
+  <tr><td>Fixed value lists are <code>text</code> with a check constraint, not PostgreSQL enum types</td><td>A misspelled value is still impossible, and a value can be added or removed in one simple migration. Enum types cannot drop a value</td></tr>
+  <tr><td>Foreign keys everywhere, except deletion requests and audit events</td><td>Those two must outlive the rows they describe, so they keep the ID only</td></tr>
+  <tr><td>Hard delete, keys destroyed first</td><td>Matches the deletion promise; backups that still hold old rows cannot be opened by us</td></tr>
+  <tr><td>Storage used is calculated, not stored</td><td>A sum over one user's items is fast with the index and can never drift out of step</td></tr>
+  <tr><td>Limits live in configuration, not in tables</td><td>Changes are reviewed and deployed like code; constraints check only what never changes, such as size &gt; 0</td></tr>
+  <tr><td>Migrations with Drizzle, expand then contract</td><td>A release only adds or widens; removals come a release later, so a rollback never meets a missing column</td></tr>
+  <tr><td>Growth</td><td>Items and audit events grow fastest. The indexes above cover the main queries; audit can be split by month if it gets large</td></tr>
+</table></div>
+
+<h2 id="later">15. Left out on purpose, and how it is added later</h2>
+<p>These would make the first version more complex without serving it. Each can be added later without reshaping existing tables.</p>
+<div class="scroll"><table>
+  <tr><th>Future need</th><th>How it is added</th></tr>
+  <tr><td>Unlocking the vault with a passkey</td><td>A new column on <code>account.vault_keys</code>, or move the wrapped keys to their own table if a third method arrives</td></tr>
+  <tr><td>Large videos split into chunks, or several files per item</td><td>Move the file columns from <code>vault.items</code> into a <code>vault.files</code> table with one row per file</td></tr>
+  <tr><td>Tracking each copy at each storage provider</td><td>A table of copies per file; today the daily check compares both providers directly</td></tr>
+  <tr><td>A backup reviewer, or other roles</td><td>Add a value to the <code>role</code> check; a roles table only if one person needs several roles</td></tr>
+  <tr><td>A second drand network</td><td>A small table of networks that <code>timelock.locks.drand_chain</code> points to</td></tr>
+  <tr><td>Group capsules or documents for others</td><td>New tables that point to <code>timelock.locks</code>, the same way items and notes do</td></tr>
+</table></div>
+
+<!-- 14 -->
+<h2 id="notindb">16. What is not in the database</h2>
+<ul>
+  <li><strong>Encrypted files:</strong> object storage, two providers.</li>
+  <li><strong>The escrow private key:</strong> the managed key service.</li>
+  <li><strong>Limits and settings:</strong> configuration.</li>
+  <li><strong>Rate-limit counters:</strong> in API memory at first; a shared store only if we run several API instances.</li>
+  <li><strong>Logs:</strong> the logging service. Only security events go to <code>audit.events</code>.</li>
+</ul>
+
+<!-- 15 -->
+<h2 id="questions">17. Settled retention and privacy choices</h2>
+<div class="scroll"><table>
+  <tr><th>Choice</th><th>Decision</th></tr>
+  <tr><td>How long a note is kept</td><td>1 day after it is first opened, then deleted automatically. Configurable</td></tr>
+  <tr><td>A note that is never opened</td><td>Deleted 30 days after its reveal time. Configurable</td></tr>
+  <tr><td>How long emergency reason text is kept</td><td>90 days after the decision. The request row and audit events remain</td></tr>
+  <tr><td>Device names on sessions</td><td>Yes: browser and system name only, no IP address</td></tr>
+</table></div>
+
+</main>
+</body>
+</html>
