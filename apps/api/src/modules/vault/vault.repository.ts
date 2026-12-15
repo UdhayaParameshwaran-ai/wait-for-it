@@ -3,6 +3,7 @@ import { and, desc, eq, gt, ne, sql } from "drizzle-orm";
 
 const itemColumns = {
   id: vaultItems.id,
+  lockId: vaultItems.lockId,
   status: vaultItems.status,
   sizeBytes: vaultItems.sizeBytes,
   storageKey: vaultItems.storageKey,

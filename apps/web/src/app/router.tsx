@@ -7,6 +7,8 @@ import { HomePage } from "../features/home/home-page";
 import { CreateNotePage } from "../features/notes/create-note-page";
 import { DeleteNotePage } from "../features/notes/delete-note-page";
 import { NotePage } from "../features/notes/note-page";
+import { ReviewDetailPage } from "../features/review/review-detail-page";
+import { ReviewPage } from "../features/review/review-page";
 import { ItemPage } from "../features/vault/item-page";
 import { LockItemPage } from "../features/vault/lock-item-page";
 import { VaultPage } from "../features/vault/vault-page";
@@ -56,6 +58,22 @@ export const router = createBrowserRouter([
         element: (
           <RequireAuth>
             <VaultSetupPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "review",
+        element: (
+          <RequireAuth>
+            <ReviewPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "review/:id",
+        element: (
+          <RequireAuth>
+            <ReviewDetailPage />
           </RequireAuth>
         ),
       },

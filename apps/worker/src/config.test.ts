@@ -16,6 +16,7 @@ describe("readConfig", () => {
       logLevel: "info",
       sessionIdleDays: 7,
       appOrigin: "http://localhost:5173",
+      escrowKeys: null,
       noteOpenedDays: 1,
       noteUnopenedDays: 30,
       smtpUrl: "smtp://localhost:1025",

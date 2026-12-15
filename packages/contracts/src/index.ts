@@ -5,3 +5,4 @@ export * from "./vault-keys";
 export * from "./vault-items";
 export * from "./deletion";
 export * from "./notes";
+export * from "./emergency";

@@ -282,6 +282,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@wfi/crypto':
+        specifier: workspace:*
+        version: link:../../packages/crypto
       '@wfi/db':
         specifier: workspace:*
         version: link:../../packages/db

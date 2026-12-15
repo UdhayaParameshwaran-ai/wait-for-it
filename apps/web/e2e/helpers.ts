@@ -37,3 +37,15 @@ export function localDateTime(date: Date) {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
+
+/** From the vault: locks a generated password for 30 days and lands on the new item's page. */
+export async function lockGeneratedPassword(page: Page, title: string) {
+  await page.getByRole("link", { name: "Lock something" }).click();
+  await page.getByLabel("Generated password").check();
+  await page.getByLabel("Title").fill(title);
+  await page.getByLabel("I've set this as the account's new password").check();
+  await page.getByRole("button", { name: "Review" }).click();
+  await page.getByLabel("I understand").check();
+  await page.getByRole("button", { name: "Lock it" }).click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible({ timeout: 30_000 });
+}

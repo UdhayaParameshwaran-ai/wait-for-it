@@ -2,6 +2,8 @@ import { cleanup } from "./cleanup";
 import { expireNotes } from "./expire-notes";
 import { heartbeat } from "./heartbeat";
 import { processDeletions } from "./process-deletions";
+import { purgeEmergencyReasons } from "./purge-emergency-reasons";
+import { releaseEmergency } from "./release-emergency";
 import { unlockNotice } from "./unlock-notice";
 import type { JobDefinition } from "./types";
 
@@ -11,4 +13,6 @@ export const jobs: JobDefinition[] = [
   unlockNotice,
   processDeletions,
   expireNotes,
+  releaseEmergency,
+  purgeEmergencyReasons,
 ];

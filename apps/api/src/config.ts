@@ -1,6 +1,16 @@
 import { loadEnv } from "@wfi/server";
 import { z } from "zod";
 
+/** A starting point. The owner changes the list with EMERGENCY_REASONS, no release needed. */
+const DEFAULT_EMERGENCY_REASONS = [
+  { id: "medical", label: "Medical emergency" },
+  { id: "safety", label: "Personal safety" },
+  { id: "account_hacked", label: "Account hacked or stolen" },
+  { id: "legal", label: "Legal duty or court order" },
+  { id: "essential_access", label: "Essential access (money, housing, work)" },
+  { id: "family_crisis", label: "Family crisis" },
+];
+
 const originList = z
   .string()
   .default("")
@@ -43,6 +53,36 @@ const schema = z.object({
   LOCK_MIN_DAYS: z.coerce.number().int().min(0).default(1),
   LOCK_MAX_DAYS: z.coerce.number().int().min(1).default(3650),
   UPLOAD_LINK_MINUTES: z.coerce.number().int().min(5).max(120).default(30),
+  EMERGENCY_REASONS: z
+    .string()
+    .default(JSON.stringify(DEFAULT_EMERGENCY_REASONS))
+    .transform((text, ctx) => {
+      try {
+        return z
+          .array(
+            z.object({ id: z.string().regex(/^[a-z_]{2,40}$/), label: z.string().min(2).max(80) }),
+          )
+          .min(1)
+          .parse(JSON.parse(text));
+      } catch {
+        ctx.addIssue({
+          code: "custom",
+          message: 'Must be a JSON list like [{"id":"medical","label":"Medical emergency"}]',
+        });
+        return z.NEVER;
+      }
+    }),
+  EMERGENCY_WAIT_HOURS: z.coerce.number().min(0.001).max(720).default(72),
+  EMERGENCY_ANSWER_HOURS: z.coerce.number().min(1).max(720).default(24),
+  REVIEWER_EMAILS: z
+    .string()
+    .default("")
+    .transform((v) =>
+      v
+        .split(",")
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean),
+    ),
   NOTE_MAX_BYTES: z.coerce.number().int().min(1000).max(60_000).default(20_000),
   NOTE_OPENED_DAYS: z.coerce.number().min(0.01).max(30).default(1),
   NOTE_UNOPENED_DAYS: z.coerce.number().min(1).max(365).default(30),
@@ -94,6 +134,12 @@ export function readConfig(source?: Record<string, string | undefined>) {
       secretAccessKey: env.STORAGE_SECRET_ACCESS_KEY,
     },
     escrow: { keyId: env.ESCROW_KEY_ID, publicKey: env.ESCROW_PUBLIC_KEY },
+    emergency: {
+      reasons: env.EMERGENCY_REASONS,
+      waitHours: env.EMERGENCY_WAIT_HOURS,
+      answerHours: env.EMERGENCY_ANSWER_HOURS,
+      reviewerEmails: env.REVIEWER_EMAILS,
+    },
     notes: {
       maxBytes: env.NOTE_MAX_BYTES,
       openedDays: env.NOTE_OPENED_DAYS,

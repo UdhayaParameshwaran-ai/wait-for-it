@@ -1,4 +1,12 @@
-import { escrowShares, locks, vaultItems, type Db, type Executor } from "@wfi/db";
+import {
+  emergencyRequests,
+  escrowReleases,
+  escrowShares,
+  locks,
+  vaultItems,
+  type Db,
+  type Executor,
+} from "@wfi/db";
 import type { ObjectStore } from "@wfi/server";
 import { eq } from "drizzle-orm";
 
@@ -24,6 +32,9 @@ export async function deleteItemRows(tx: Executor, itemId: string) {
     .from(vaultItems)
     .where(eq(vaultItems.id, itemId));
   if (!item) return false;
+  // Emergency records go with the item: any release first, then the requests (their messages follow).
+  if (item.lockId) await tx.delete(escrowReleases).where(eq(escrowReleases.lockId, item.lockId));
+  await tx.delete(emergencyRequests).where(eq(emergencyRequests.itemId, itemId));
   await tx.delete(vaultItems).where(eq(vaultItems.id, itemId));
   if (item.lockId) await tx.delete(locks).where(eq(locks.id, item.lockId));
   return true;

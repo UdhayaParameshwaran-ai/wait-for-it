@@ -17,6 +17,7 @@ describe("fetchMe", () => {
       email: "a@b.co",
       role: "user",
       vaultSetUp: false,
+      isReviewer: false,
       recoveryCheckDue: false,
     };
     respond(200, me);

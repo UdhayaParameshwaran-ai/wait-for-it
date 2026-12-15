@@ -30,6 +30,12 @@ describe("readConfig", () => {
       google: null,
       storage: { endpoint: "http://127.0.0.1:9000", region: "us-east-1", bucket: "wfi-items" },
       escrow: { keyId: "dev-1" },
+      emergency: {
+        reasons: expect.any(Array),
+        waitHours: 72,
+        answerHours: 24,
+        reviewerEmails: [],
+      },
       notes: {
         maxBytes: 20_000,
         openedDays: 1,

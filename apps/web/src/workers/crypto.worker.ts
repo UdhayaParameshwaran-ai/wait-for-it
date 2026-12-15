@@ -240,13 +240,18 @@ const api = {
     return result;
   },
 
-  /** Opens an item on or after its date, using the public drand beacon for its round. */
-  async open(item: VaultItemDetail, content: Uint8Array): Promise<Payload> {
-    const timeShare = await timeLock.unlock(
-      item.timeShare.round,
-      item.timeShare.locked,
-      new Date(),
-    );
+  /**
+   * Opens an item on or after its date, using the public drand beacon for its round. After an
+   * approved emergency release, the time share comes from us instead (`releasedTimeShare`).
+   */
+  async open(
+    item: VaultItemDetail,
+    content: Uint8Array,
+    releasedTimeShare?: string,
+  ): Promise<Payload> {
+    const timeShare = releasedTimeShare
+      ? fromBase64(releasedTimeShare)
+      : await timeLock.unlock(item.timeShare.round, item.timeShare.locked, new Date());
     const plain = await openItem({
       masterKey: requireKey(),
       itemId: item.id,

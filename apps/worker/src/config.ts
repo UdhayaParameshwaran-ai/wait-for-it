@@ -7,6 +7,9 @@ const schema = z.object({
   SESSION_IDLE_DAYS: z.coerce.number().int().min(1).max(30).default(7),
   NOTE_OPENED_DAYS: z.coerce.number().min(0.01).max(30).default(1),
   NOTE_UNOPENED_DAYS: z.coerce.number().min(1).max(365).default(30),
+  ESCROW_KEY_ID: z.string().min(1).default("dev-1"),
+  /** Base64 PKCS8 of the escrow private key. Optional: without it, emergency releases wait. */
+  ESCROW_PRIVATE_KEY: z.string().min(100).optional(),
   APP_ORIGIN: z.url().default("http://localhost:5173"),
   SMTP_URL: z.url().default("smtp://localhost:1025"),
   MAIL_FROM: z.string().min(3).default("Wait For It <no-reply@localhost>"),
@@ -24,6 +27,7 @@ export function readConfig(source?: Record<string, string | undefined>) {
     logLevel: env.LOG_LEVEL,
     sessionIdleDays: env.SESSION_IDLE_DAYS,
     appOrigin: env.APP_ORIGIN,
+    escrowKeys: env.ESCROW_PRIVATE_KEY ? { [env.ESCROW_KEY_ID]: env.ESCROW_PRIVATE_KEY } : null,
     noteOpenedDays: env.NOTE_OPENED_DAYS,
     noteUnopenedDays: env.NOTE_UNOPENED_DAYS,
     smtpUrl: env.SMTP_URL,

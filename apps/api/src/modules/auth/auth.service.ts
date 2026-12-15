@@ -17,6 +17,7 @@ export type AuthConfig = {
   signInLinkMinutes: number;
   sessionMaxAgeDays: number;
   sessionIdleDays: number;
+  emergency: { reviewerEmails: string[] };
 };
 
 export type AuthDeps = { db: Db; clock: Clock; mailer: Mailer; logger: Logger; config: AuthConfig };
@@ -25,12 +26,13 @@ export type Authenticated = { session: SessionRow; user: UserRow };
 
 export type RequestContext = { requestId: string; userAgent?: string };
 
-export function toMe(user: UserRow, now: Date): Me {
+export function toMe(user: UserRow, now: Date, reviewerEmails: string[]): Me {
   const lastCheck = user.lastRecoveryCheckAt ?? user.vaultSetupAt;
   return {
     id: user.id,
     email: user.email,
     role: user.role,
+    isReviewer: reviewerEmails.includes(user.email.toLowerCase()),
     vaultSetUp: user.vaultSetupAt !== null,
     recoveryCheckDue:
       lastCheck !== null && now.getTime() - lastCheck.getTime() >= RECOVERY_CHECK_EVERY,
@@ -104,7 +106,7 @@ export function createAuthService({ db, clock, mailer, logger, config }: AuthDep
         return user;
       });
       const sessionToken = await startSession(user.id, context);
-      return { sessionToken, me: toMe(user, now) };
+      return { sessionToken, me: toMe(user, now, config.emergency.reviewerEmails) };
     },
 
     /** Signs in a Google account: matched by Google's permanent ID, then by verified email. */
@@ -139,7 +141,10 @@ export function createAuthService({ db, clock, mailer, logger, config }: AuthDep
         });
         return user;
       });
-      return { sessionToken: await startSession(user.id, context), me: toMe(user, now) };
+      return {
+        sessionToken: await startSession(user.id, context),
+        me: toMe(user, now, config.emergency.reviewerEmails),
+      };
     },
 
     /** Returns the signed-in user for a cookie value, or null. Ends sessions that have run out. */
@@ -202,7 +207,7 @@ export function createAuthService({ db, clock, mailer, logger, config }: AuthDep
     },
 
     me(auth: Authenticated) {
-      return toMe(auth.user, clock.now());
+      return toMe(auth.user, clock.now(), config.emergency.reviewerEmails);
     },
   };
 }

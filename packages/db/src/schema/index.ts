@@ -5,3 +5,4 @@ export * from "./timelock";
 export * from "./vault";
 export * from "./deletion";
 export * from "./notes";
+export * from "./emergency";

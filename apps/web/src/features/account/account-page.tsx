@@ -50,6 +50,15 @@ export function AccountPage() {
         </Link>
       </section>
 
+      {me.isReviewer && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-lg font-semibold">Review</h2>
+          <Link to="/review" className="self-start font-medium underline underline-offset-4">
+            Emergency requests
+          </Link>
+        </section>
+      )}
+
       {me.vaultSetUp && (
         <>
           <section className="flex flex-col gap-3">

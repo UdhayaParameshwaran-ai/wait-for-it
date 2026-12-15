@@ -8,6 +8,8 @@ export const queueNames = [
   "unlock-notice",
   "process-deletions",
   "expire-notes",
+  "release-emergency",
+  "purge-emergency-reasons",
 ] as const;
 
 export type QueueName = (typeof queueNames)[number];

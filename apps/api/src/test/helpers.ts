@@ -29,6 +29,15 @@ export const testConfig: AppConfig = {
     maxLockDays: 3650,
     uploadLinkMinutes: 30,
   },
+  emergency: {
+    reasons: [
+      { id: "medical", label: "Medical emergency" },
+      { id: "safety", label: "Personal safety" },
+    ],
+    waitHours: 72,
+    answerHours: 24,
+    reviewerEmails: [],
+  },
   notes: {
     maxBytes: 20_000,
     openedDays: 1,
@@ -166,8 +175,8 @@ export function vaultSetupBody(proof = b64(32), recoveryProof = b64(32)) {
 }
 
 /** Signs in a new user and sets up their vault. */
-export async function signInWithVault(ctx: TestContext) {
-  const user = await signInAs(ctx);
+export async function signInWithVault(ctx: TestContext, email?: string) {
+  const user = await signInAs(ctx, email);
   const send = requestAs(ctx, user.cookie);
   const proof = b64(32);
   const body = vaultSetupBody(proof);

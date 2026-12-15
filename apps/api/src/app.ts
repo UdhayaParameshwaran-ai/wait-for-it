@@ -17,6 +17,8 @@ import { googleRoutes } from "./modules/auth/google.routes";
 import { healthRoutes } from "./modules/health/health.routes";
 import { accountsRoutes } from "./modules/accounts/accounts.routes";
 import { createAccountsService } from "./modules/accounts/accounts.service";
+import { emergencyRoutes } from "./modules/emergency/emergency.routes";
+import { createEmergencyService } from "./modules/emergency/emergency.service";
 import { notesRoutes } from "./modules/notes/notes.routes";
 import { createNotesService } from "./modules/notes/notes.service";
 import { vaultRoutes } from "./modules/vault/vault.routes";
@@ -41,6 +43,16 @@ export type AppConfig = {
     minLockDays: number;
     maxLockDays: number;
     uploadLinkMinutes: number;
+  };
+  emergency: {
+    /** The valid reasons for asking to open an item early. Change them in settings, not code. */
+    reasons: { id: string; label: string }[];
+    /** Hours between an approval and the release. */
+    waitHours: number;
+    /** Hours within which a request is answered. */
+    answerHours: number;
+    /** People who may review requests (lowercase). Nobody reviews their own items. */
+    reviewerEmails: string[];
   };
   notes: {
     /** The biggest encrypted message accepted. */
@@ -132,6 +144,16 @@ export function buildApp(deps: AppDeps) {
     requireVaultPassword: accounts.requireVaultPassword,
   });
   app.register(vaultRoutes(auth, vault));
+
+  const emergencyService = createEmergencyService({
+    db: deps.database.db,
+    clock: deps.clock,
+    mailer: deps.mailer,
+    logger: deps.logger,
+    config: deps.config,
+    requireVaultPassword: accounts.requireVaultPassword,
+  });
+  app.register(emergencyRoutes(auth, emergencyService));
 
   const notes = createNotesService({
     db: deps.database.db,

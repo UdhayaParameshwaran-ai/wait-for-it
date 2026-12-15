@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useParams } from "react-router";
 import { messageFor } from "../../shared/api/client";
 import { errorText } from "../../shared/lib/error-text";
+import { fetchItemEmergency, fetchReleasedTimeShare } from "../../shared/api/emergency";
 import { fetchContent, fetchItem, fetchVaultKeys, vaultQueryKeys } from "../../shared/api/vault";
 import { cryptoWorker } from "../../shared/crypto/crypto-worker";
 import { useNow } from "../../shared/hooks/use-now";
@@ -15,6 +16,7 @@ import { Page } from "../../shared/ui/page";
 import { formatSize, timeLeft } from "./time-left";
 import { kindLabel, useItemMetas } from "./use-item-metas";
 import { DeleteItem } from "./delete-item";
+import { EmergencySection, emergencyKey } from "./emergency-section";
 import { VaultGate } from "./vault-gate";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "medium" });
@@ -57,6 +59,12 @@ function ItemView({ item, meta }: { item: VaultItemDetail; meta: ItemMeta | null
   const [busy, setBusy] = useState<"export" | "open" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [opened, setOpened] = useState<Payload | null>(null);
+  // After an approved emergency, the item opens before its date with the time share we hand over.
+  const emergency = useQuery({
+    queryKey: emergencyKey(item.id),
+    queryFn: () => fetchItemEmergency(item.id),
+  });
+  const released = left !== null && emergency.data?.request?.status === "released";
 
   async function downloadCopy() {
     setBusy("export");
@@ -76,7 +84,8 @@ function ItemView({ item, meta }: { item: VaultItemDetail; meta: ItemMeta | null
     setBusy("open");
     setError(null);
     try {
-      setOpened(await cryptoWorker().open(item, await fetchContent(item.id)));
+      const timeShare = released ? (await fetchReleasedTimeShare(item.id)).timeShare : undefined;
+      setOpened(await cryptoWorker().open(item, await fetchContent(item.id), timeShare));
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -103,12 +112,12 @@ function ItemView({ item, meta }: { item: VaultItemDetail; meta: ItemMeta | null
 
       {error && <Alert>{error}</Alert>}
 
-      {item.deletion ? null : left ? (
+      {item.deletion ? null : opened ? (
+        <Opened payload={opened} meta={meta} />
+      ) : left && !released ? (
         <p className="text-lg font-medium" aria-live="off">
           Opens in {left}
         </p>
-      ) : opened ? (
-        <Opened payload={opened} meta={meta} />
       ) : (
         <Button onClick={() => void open()} disabled={busy !== null}>
           {busy === "open" ? "Opening…" : "Open"}
@@ -131,6 +140,8 @@ function ItemView({ item, meta }: { item: VaultItemDetail; meta: ItemMeta | null
           </p>
         </div>
       )}
+
+      {!item.deletion && left !== null && !opened && <EmergencySection item={item} />}
 
       <DeleteItem item={item} />
     </Page>

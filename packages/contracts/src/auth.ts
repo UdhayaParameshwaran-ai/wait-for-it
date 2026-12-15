@@ -17,6 +17,8 @@ export const meSchema = z.object({
   id: z.uuid(),
   email: z.string(),
   role: z.enum(["user", "owner"]),
+  /** May answer emergency requests (a configured list, not a role you can ask for). */
+  isReviewer: z.boolean(),
   vaultSetUp: z.boolean(),
   recoveryCheckDue: z.boolean(),
 });

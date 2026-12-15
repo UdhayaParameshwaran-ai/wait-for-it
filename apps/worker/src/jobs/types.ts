@@ -1,4 +1,5 @@
 import type { Db } from "@wfi/db";
+import type { EscrowKeys } from "../escrow-keys";
 import type { Clock, Logger, Mailer, ObjectStore } from "@wfi/server";
 import type { Job } from "pg-boss";
 
@@ -17,6 +18,8 @@ export type JobContext = {
   clock: Clock;
   storage: ObjectStore;
   mailer: Mailer;
+  /** Absent when no escrow key is configured: emergency releases then wait. */
+  escrowKeys?: EscrowKeys;
   config: WorkerSettings;
 };
 

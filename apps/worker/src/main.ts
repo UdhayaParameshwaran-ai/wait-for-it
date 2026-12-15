@@ -1,4 +1,5 @@
 import { createDatabase, createLogger, s3ObjectStore, smtpMailer, systemClock } from "@wfi/server";
+import { localEscrowKeys } from "./escrow-keys";
 import { readConfig } from "./config";
 import { createWorker } from "./worker";
 
@@ -22,6 +23,7 @@ const worker = createWorker({
   },
   storage: s3ObjectStore(config.storage),
   mailer,
+  ...(config.escrowKeys ? { escrowKeys: localEscrowKeys(config.escrowKeys) } : {}),
 });
 
 process.on("unhandledRejection", (reason) => {
