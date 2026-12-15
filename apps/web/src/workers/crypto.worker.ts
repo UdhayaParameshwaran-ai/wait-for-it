@@ -30,6 +30,7 @@ import {
   openNote,
   openItemMeta,
   proveRecoveryCode,
+  proveVaultPassword,
   resetVaultPasswordWithRecoveryCode,
   sealedSize,
   sealItemMeta,
@@ -109,6 +110,9 @@ const api = {
   },
 
   /** The request body for changing the password. Wrong current password becomes a message, not an error. */
+  /** What the server checks before a sensitive action. Computed here so the password stays in the browser. */
+  passwordProof: (keys: WrappedVaultKeys, password: string) => proveVaultPassword(keys, password),
+
   async changePassword(keys: WrappedVaultKeys, current: string, next: string) {
     try {
       return { ok: true as const, body: await changeVaultPassword(keys, current, next) };

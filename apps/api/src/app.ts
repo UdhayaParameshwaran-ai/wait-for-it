@@ -129,6 +129,7 @@ export function buildApp(deps: AppDeps) {
     clock: deps.clock,
     storage: deps.storage,
     config: deps.config,
+    requireVaultPassword: accounts.requireVaultPassword,
   });
   app.register(vaultRoutes(auth, vault));
 

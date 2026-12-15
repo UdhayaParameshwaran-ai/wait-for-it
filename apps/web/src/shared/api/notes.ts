@@ -1,6 +1,6 @@
 import {
   createNoteResponseSchema,
-  noteDeletionSchema,
+  deletionScheduleSchema,
   noteManageSchema,
   noteOptionsSchema,
   noteViewSchema,
@@ -30,7 +30,7 @@ export const startNoteDeletion = (id: string, deleteToken: string) =>
   apiRequest(`/v1/notes/${id}/deletion`, {
     method: "POST",
     body: { deleteToken },
-    schema: noteDeletionSchema,
+    schema: deletionScheduleSchema,
   });
 
 export const cancelNoteDeletion = (id: string, deleteToken: string) =>

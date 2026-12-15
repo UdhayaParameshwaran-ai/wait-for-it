@@ -29,17 +29,22 @@ export const expireNotes: JobDefinition = {
       )
       .limit(200);
 
+    let removed = 0;
     for (const note of expired) {
-      if (!(await deleteNote(db, note.id))) continue;
-      await recordAudit(db, {
-        occurredAt: now,
-        actorType: "system",
-        action: AuditAction.NoteExpired,
-        targetType: "note",
-        targetId: note.id,
-        outcome: "success",
+      const done = await db.transaction(async (tx) => {
+        if (!(await deleteNote(tx, note.id))) return false;
+        await recordAudit(tx, {
+          occurredAt: now,
+          actorType: "system",
+          action: AuditAction.NoteExpired,
+          targetType: "note",
+          targetId: note.id,
+          outcome: "success",
+        });
+        return true;
       });
+      if (done) removed++;
     }
-    if (expired.length > 0) logger.info({ expired: expired.length }, "notes expired");
+    if (expired.length > 0) logger.info({ expired: removed }, "notes expired");
   },
 };

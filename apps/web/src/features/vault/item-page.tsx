@@ -14,6 +14,7 @@ import { Button } from "../../shared/ui/button";
 import { Page } from "../../shared/ui/page";
 import { formatSize, timeLeft } from "./time-left";
 import { kindLabel, useItemMetas } from "./use-item-metas";
+import { DeleteItem } from "./delete-item";
 import { VaultGate } from "./vault-gate";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "medium" });
@@ -102,7 +103,7 @@ function ItemView({ item, meta }: { item: VaultItemDetail; meta: ItemMeta | null
 
       {error && <Alert>{error}</Alert>}
 
-      {left ? (
+      {item.deletion ? null : left ? (
         <p className="text-lg font-medium" aria-live="off">
           Opens in {left}
         </p>
@@ -114,20 +115,24 @@ function ItemView({ item, meta }: { item: VaultItemDetail; meta: ItemMeta | null
         </Button>
       )}
 
-      <div className="flex flex-col gap-1 border-t border-stone-200 pt-4">
-        <Button
-          variant="secondary"
-          className="self-start"
-          onClick={() => void downloadCopy()}
-          disabled={busy !== null}
-        >
-          {busy === "export" ? "Preparing…" : "Download encrypted copy"}
-        </Button>
-        <p className="text-sm text-stone-500">
-          A file you can keep anywhere. It opens on the same date with your vault password or
-          recovery code, even without Wait For It, using the open-source opener.
-        </p>
-      </div>
+      {!item.deletion && (
+        <div className="flex flex-col gap-1 border-t border-stone-200 pt-4">
+          <Button
+            variant="secondary"
+            className="self-start"
+            onClick={() => void downloadCopy()}
+            disabled={busy !== null}
+          >
+            {busy === "export" ? "Preparing…" : "Download encrypted copy"}
+          </Button>
+          <p className="text-sm text-stone-500">
+            A file you can keep anywhere. It opens on the same date with your vault password or
+            recovery code, even without Wait For It, using the open-source opener.
+          </p>
+        </div>
+      )}
+
+      <DeleteItem item={item} />
     </Page>
   );
 }

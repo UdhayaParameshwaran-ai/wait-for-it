@@ -1,5 +1,5 @@
-import { deletionRequests, escrowShares, locks, noteRows, type Executor } from "@wfi/db";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { escrowShares, locks, noteRows, type Executor } from "@wfi/db";
+import { and, eq, sql } from "drizzle-orm";
 
 const columns = {
   id: noteRows.id,
@@ -11,14 +11,6 @@ const columns = {
   drandRound: locks.drandRound,
   tlockTimeShare: locks.tlockTimeShare,
 };
-
-const pending = (noteId: string) =>
-  and(
-    eq(deletionRequests.targetType, "note"),
-    eq(deletionRequests.targetId, noteId),
-    isNull(deletionRequests.cancelledAt),
-    isNull(deletionRequests.completedAt),
-  );
 
 export const notesRepository = {
   async find(db: Executor, id: string) {
@@ -74,26 +66,5 @@ export const notesRepository = {
       .where(and(eq(noteRows.id, id), eq(noteRows.status, from)))
       .returning({ id: noteRows.id });
     return updated.length === 1;
-  },
-
-  async pendingDeletion(db: Executor, noteId: string) {
-    const [row] = await db
-      .select({ executeAt: deletionRequests.executeAt })
-      .from(deletionRequests)
-      .where(pending(noteId));
-    return row ?? null;
-  },
-
-  async insertDeletion(db: Executor, row: typeof deletionRequests.$inferInsert) {
-    await db.insert(deletionRequests).values(row);
-  },
-
-  async cancelDeletion(db: Executor, noteId: string, now: Date) {
-    const cancelled = await db
-      .update(deletionRequests)
-      .set({ cancelledAt: now })
-      .where(pending(noteId))
-      .returning({ id: deletionRequests.id });
-    return cancelled.length === 1;
   },
 };

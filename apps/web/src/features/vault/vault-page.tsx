@@ -60,7 +60,11 @@ function UnlockedVault() {
                 </span>
                 <span className="text-sm text-stone-600">
                   {meta ? `${kindLabel[meta.kind]} · ` : ""}
-                  {left ? `Opens ${dateFormat.format(unlockAt)} (in ${left})` : "Ready to open"}
+                  {item.deletion
+                    ? `Closed, deleted on ${dateFormat.format(new Date(item.deletion.executeAt))}`
+                    : left
+                      ? `Opens ${dateFormat.format(unlockAt)} (in ${left})`
+                      : "Ready to open"}
                 </span>
               </Link>
             </li>

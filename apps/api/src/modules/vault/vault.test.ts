@@ -218,7 +218,7 @@ describe("reading items", () => {
     expect(items.map((i: { id: string }) => i.id)).toEqual([second, first]);
     expect(items[0]).toMatchObject({ status: "locked", sizeBytes: 1000 });
     expect(Object.keys(items[0]).sort()).toEqual(
-      ["encryptedMeta", "id", "lockedAt", "sizeBytes", "status", "unlockAt"].sort(),
+      ["deletion", "encryptedMeta", "id", "lockedAt", "sizeBytes", "status", "unlockAt"].sort(),
     );
   });
 
@@ -251,5 +251,99 @@ describe("reading items", () => {
     expect(
       (await other.send("POST", `/v1/vault/items/${id}/commit`, commitBody(inDays(3)))).statusCode,
     ).toBe(404);
+  });
+});
+
+describe("deleting an item", () => {
+  const start = (send: Send, id: string, proof: string) =>
+    send("POST", `/v1/vault/items/${id}/deletion`, { passwordProof: proof });
+
+  it("needs the vault password again, and starts nothing without it", async () => {
+    ctx = dbTestApp();
+    const { send, userId } = await signInWithVault(ctx);
+    const id = await lockedItem(send);
+    const wrong = await start(send, id, b64(32));
+    expect(wrong.statusCode).toBe(403);
+    expect((await send("GET", `/v1/vault/items/${id}`)).json().status).toBe("locked");
+    const rows = await superuserQuery("select 1 from deletion.requests where target_id = $1", [id]);
+    expect(rows).toEqual([]);
+    const audit = await superuserQuery<{ action: string }>(
+      "select action from audit.events where actor_id = $1 and outcome = 'denied'",
+      [userId],
+    );
+    expect(audit).toEqual([{ action: "vault.password_rejected" }]);
+  });
+
+  it("starts a 7-day wait: the item closes straight away and says when it will be deleted", async () => {
+    ctx = dbTestApp();
+    const { send, proof } = await signInWithVault(ctx);
+    const id = await lockedItem(send, inDays(2));
+    const started = ctx.clock.now();
+    const res = await start(send, id, proof);
+    expect(res.statusCode).toBe(200);
+    const executeAt = new Date(started.getTime() + 7 * DAY).toISOString();
+    expect(res.json()).toEqual({ executeAt });
+
+    const { items } = (await send("GET", "/v1/vault/items")).json();
+    expect(items[0]).toMatchObject({ id, status: "deletion_pending", deletion: { executeAt } });
+    expect((await send("GET", `/v1/vault/items/${id}`)).json()).toMatchObject({
+      status: "deletion_pending",
+      deletion: { executeAt },
+    });
+    // Closed: no file link and no time share, even after the unlock date.
+    ctx.clock.advance(3 * DAY);
+    expect((await send("GET", `/v1/vault/items/${id}/content`)).statusCode).toBe(409);
+
+    // Asking again does not restart the wait.
+    ctx.clock.advance(DAY);
+    expect((await start(send, id, proof)).json()).toEqual({ executeAt });
+  });
+
+  it("can be cancelled during the wait, and the item opens again", async () => {
+    ctx = dbTestApp();
+    const { send, proof } = await signInWithVault(ctx);
+    const id = await lockedItem(send);
+    await start(send, id, proof);
+    expect((await send("DELETE", `/v1/vault/items/${id}/deletion`)).statusCode).toBe(204);
+    expect((await send("GET", `/v1/vault/items/${id}`)).json()).toMatchObject({
+      status: "locked",
+      deletion: null,
+    });
+    expect((await send("GET", `/v1/vault/items/${id}/content`)).statusCode).toBe(200);
+    // Nothing left to cancel, and it can be started again later.
+    expect((await send("DELETE", `/v1/vault/items/${id}/deletion`)).statusCode).toBe(409);
+    expect((await start(send, id, proof)).statusCode).toBe(200);
+  });
+
+  it("cannot be cancelled once the wait is over: the worker owns it from then on", async () => {
+    ctx = dbTestApp({ config: { notes: { ...testConfig.notes, deletionWaitDays: 1 } } });
+    const { send, proof } = await signInWithVault(ctx);
+    const id = await lockedItem(send);
+    await start(send, id, proof);
+    ctx.clock.advance(DAY);
+    expect((await send("DELETE", `/v1/vault/items/${id}/deletion`)).statusCode).toBe(409);
+  });
+
+  it("is audited, and works only on your own finished items", async () => {
+    ctx = dbTestApp();
+    const owner = await signInWithVault(ctx);
+    const id = await lockedItem(owner.send);
+    const unfinished = await createAndUpload(owner.send);
+    await start(owner.send, id, owner.proof);
+    await owner.send("DELETE", `/v1/vault/items/${id}/deletion`);
+    const events = await superuserQuery<{ action: string }>(
+      "select action from audit.events where target_id = $1 order by occurred_at, id",
+      [id],
+    );
+    expect(events.map((e) => e.action)).toEqual([
+      "vault.item_locked",
+      "vault.item_deletion_requested",
+      "vault.item_deletion_cancelled",
+    ]);
+
+    expect((await start(owner.send, unfinished, owner.proof)).statusCode).toBe(404);
+    const other = await signInWithVault(ctx);
+    expect((await start(other.send, id, other.proof)).statusCode).toBe(404);
+    expect((await other.send("DELETE", `/v1/vault/items/${id}/deletion`)).statusCode).toBe(404);
   });
 });

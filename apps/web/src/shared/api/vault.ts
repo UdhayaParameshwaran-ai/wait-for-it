@@ -1,5 +1,6 @@
 import {
   contentLinkSchema,
+  deletionScheduleSchema,
   createItemResponseSchema,
   lockOptionsSchema,
   vaultItemDetailSchema,
@@ -73,3 +74,13 @@ export const vaultQueryKeys = {
   item: (id: string) => ["vault", "items", id] as const,
   options: ["vault", "lock-options"] as const,
 };
+
+export const startItemDeletion = (id: string, passwordProof: string) =>
+  apiRequest(`/v1/vault/items/${id}/deletion`, {
+    method: "POST",
+    body: { passwordProof },
+    schema: deletionScheduleSchema,
+  });
+
+export const cancelItemDeletion = (id: string) =>
+  apiRequest(`/v1/vault/items/${id}/deletion`, { method: "DELETE", schema: z.unknown() });

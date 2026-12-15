@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { tokenSchema } from "./auth";
+import { deletionScheduleSchema } from "./deletion";
 import { escrowInputSchema, lockInputSchema } from "./vault-items";
 import { base64Bytes } from "./vault-keys";
 
@@ -51,8 +52,6 @@ export const noteManageSchema = z.object({
   openedAt: z.iso.datetime().nullable(),
   expiresAt: z.iso.datetime().nullable(),
   /** Set while a deletion is waiting out its 7 days. */
-  deletion: z.object({ executeAt: z.iso.datetime() }).nullable(),
+  deletion: deletionScheduleSchema.nullable(),
 });
 export type NoteManage = z.infer<typeof noteManageSchema>;
-
-export const noteDeletionSchema = z.object({ executeAt: z.iso.datetime() });

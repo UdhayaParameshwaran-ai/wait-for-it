@@ -278,6 +278,16 @@ describe("the sender's delete link", () => {
     expect((await call("POST", `/v1/notes/${id}/deletion`, { deleteToken })).statusCode).toBe(200);
   });
 
+  it("cannot cancel once the wait is over: the worker owns it from then on", async () => {
+    ctx = dbTestApp({ config: { notes: { ...testConfig.notes, deletionWaitDays: 1 } } });
+    const { id, deleteToken } = await created(inDays(4));
+    await call("POST", `/v1/notes/${id}/deletion`, { deleteToken });
+    ctx.clock.advance(DAY);
+    expect(
+      (await call("POST", `/v1/notes/${id}/deletion/cancel`, { deleteToken })).statusCode,
+    ).toBe(409);
+  });
+
   it("is audited as anonymous, and limited like password guesses", async () => {
     ctx = dbTestApp();
     const { id, deleteToken } = await created(inDays(4));

@@ -53,6 +53,20 @@ export const vaultRepository = {
       .orderBy(desc(vaultItems.createdAt), desc(vaultItems.id));
   },
 
+  /** Changes the status only from the expected one, so a double click changes it once. */
+  async setStatus(
+    db: Executor,
+    id: string,
+    from: "locked" | "deletion_pending",
+    to: "locked" | "deletion_pending",
+    now: Date,
+  ) {
+    await db
+      .update(vaultItems)
+      .set({ status: to, updatedAt: now })
+      .where(and(eq(vaultItems.id, id), eq(vaultItems.status, from)));
+  },
+
   async insertLock(db: Executor, row: typeof locks.$inferInsert) {
     await db.insert(locks).values(row);
   },

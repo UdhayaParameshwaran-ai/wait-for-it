@@ -1,7 +1,7 @@
 import {
   createNoteRequestSchema,
   createNoteResponseSchema,
-  noteDeletionSchema,
+  deletionScheduleSchema,
   noteManageSchema,
   noteOptionsSchema,
   noteTokenRequestSchema,
@@ -60,7 +60,7 @@ export const notesRoutes =
       "/v1/notes/:id/deletion",
       {
         config: senderLimit,
-        schema: { params, body: noteTokenRequestSchema, response: { 200: noteDeletionSchema } },
+        schema: { params, body: noteTokenRequestSchema, response: { 200: deletionScheduleSchema } },
       },
       async (request) =>
         service.requestDeletion(request.params.id, request.body.deleteToken, contextOf(request)),

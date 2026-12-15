@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { localDateTime, newEmail, setUpVault, signIn } from "./helpers";
+import { localDateTime, newEmail, setUpVault, signIn, VAULT_PASSWORD } from "./helpers";
 
 /**
  * The API runs with LOCK_MIN_DAYS=0 here (see playwright.config.ts), so an item can be
@@ -102,4 +102,41 @@ test("a generated password is locked only once you confirm you have set it", asy
   await page.getByRole("button", { name: "Lock it" }).click();
   await expect(page.getByRole("heading", { name: "Instagram" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/Opens in/)).toBeVisible();
+});
+
+test("deleting an item needs the vault password, closes it for 7 days, and can be cancelled", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await signIn(page, newEmail());
+  await setUpVault(page);
+  await page.getByRole("link", { name: "Lock something" }).click();
+  await page.getByLabel("Generated password").check();
+  await page.getByLabel("Title").fill("Old account");
+  await page.getByLabel("I've set this as the account's new password").check();
+  await page.getByRole("button", { name: "Review" }).click();
+  await page.getByLabel("I understand").check();
+  await page.getByRole("button", { name: "Lock it" }).click();
+  await expect(page.getByRole("heading", { name: "Old account" })).toBeVisible({ timeout: 30_000 });
+
+  // A wrong vault password starts nothing.
+  await page.getByLabel("Vault password").fill("not the vault password at all");
+  await page.getByRole("button", { name: "Start deletion" }).click();
+  await expect(page.getByRole("alert")).toContainText("vault password is not correct");
+  await expect(page.getByRole("button", { name: "Download encrypted copy" })).toBeVisible();
+
+  // The right one closes the item and says when it will be deleted.
+  await page.getByLabel("Vault password").fill(VAULT_PASSWORD);
+  await page.getByRole("button", { name: "Start deletion" }).click();
+  await expect(page.getByText(/will be deleted on/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download encrypted copy" })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Your vault" }).click();
+  await expect(page.getByText(/Closed, deleted on/)).toBeVisible();
+
+  // Changing your mind brings it back.
+  await page.getByRole("link", { name: /Old account/ }).click();
+  await page.getByRole("button", { name: "Cancel deletion" }).click();
+  await expect(page.getByRole("button", { name: "Start deletion" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download encrypted copy" })).toBeVisible();
 });

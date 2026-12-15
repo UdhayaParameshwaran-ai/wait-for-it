@@ -1,4 +1,6 @@
 import {
+  deleteItemRequestSchema,
+  deletionScheduleSchema,
   commitItemRequestSchema,
   contentLinkSchema,
   createItemRequestSchema,
@@ -60,4 +62,29 @@ export const vaultRoutes =
       async (request) =>
         service.contentLink(authOf(request), request.params.id, contextOf(request)),
     );
+
+    // The vault password is checked again, so guessing it here is limited like everywhere else.
+    app.post(
+      "/v1/vault/items/:id/deletion",
+      {
+        config: { rateLimit: { max: 10, timeWindow: "15 minutes" } },
+        schema: {
+          params,
+          body: deleteItemRequestSchema,
+          response: { 200: deletionScheduleSchema },
+        },
+      },
+      async (request) =>
+        service.requestDeletion(
+          authOf(request),
+          request.params.id,
+          request.body,
+          contextOf(request),
+        ),
+    );
+
+    app.delete("/v1/vault/items/:id/deletion", { schema: { params } }, async (request, reply) => {
+      await service.cancelDeletion(authOf(request), request.params.id, contextOf(request));
+      return reply.code(204).send();
+    });
   };

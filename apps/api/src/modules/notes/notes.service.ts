@@ -14,6 +14,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { AppConfig } from "../../app";
 import type { RequestContext } from "../auth/auth.service";
 import { checkLock } from "../vault/lock-rules";
+import { deletionRepository as deletions } from "../deletion/deletion.repository";
 import { notesRepository as repo } from "./notes.repository";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -124,7 +125,7 @@ export function createNotesService({ db, clock, config }: Deps) {
 
     async manage(id: string, token: string): Promise<NoteManage> {
       const note = await findForSender(id, token, clock.now());
-      const deletion = await repo.pendingDeletion(db, id);
+      const deletion = await deletions.pending(db, "note", id);
       return {
         unlockAt: iso(note.unlockAt),
         openedAt: note.openedAt ? iso(note.openedAt) : null,
@@ -138,11 +139,11 @@ export function createNotesService({ db, clock, config }: Deps) {
       const now = clock.now();
       await findForSender(id, token, now);
       return db.transaction(async (tx) => {
-        const existing = await repo.pendingDeletion(tx, id);
+        const existing = await deletions.pending(tx, "note", id);
         if (existing) return { executeAt: iso(existing.executeAt) };
         const executeAt = new Date(now.getTime() + config.notes.deletionWaitDays * DAY);
         await repo.setStatus(tx, id, "active", "deletion_pending");
-        await repo.insertDeletion(tx, {
+        await deletions.insert(tx, {
           id: newId(),
           targetType: "note",
           targetId: id,
@@ -166,7 +167,7 @@ export function createNotesService({ db, clock, config }: Deps) {
       const now = clock.now();
       await findForSender(id, token, now);
       await db.transaction(async (tx) => {
-        if (!(await repo.cancelDeletion(tx, id, now)))
+        if (!(await deletions.cancel(tx, "note", id, now)))
           throw new ConflictError("No deletion is waiting.");
         await repo.setStatus(tx, id, "deletion_pending", "active");
         await recordAudit(tx, {
