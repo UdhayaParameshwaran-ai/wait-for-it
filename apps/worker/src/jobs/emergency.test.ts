@@ -72,6 +72,11 @@ async function run(job: JobDefinition, escrowKeys: typeof keys | null = keys) {
         appOrigin: "http://app.test",
         noteOpenedDays: 1,
         noteUnopenedDays: 30,
+        opsEmail: null,
+        reviewerEmails: [],
+        drandDownMinutes: 15,
+        drandMaxLagRounds: 20,
+        emergencyAlertHours: 12,
       },
       ...(escrowKeys ? { escrowKeys } : {}),
     });

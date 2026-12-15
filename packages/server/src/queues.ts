@@ -10,6 +10,8 @@ export const queueNames = [
   "expire-notes",
   "release-emergency",
   "purge-emergency-reasons",
+  "check-drand",
+  "check-overdue-emergency",
 ] as const;
 
 export type QueueName = (typeof queueNames)[number];

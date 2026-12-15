@@ -89,6 +89,11 @@ async function run(job: JobDefinition) {
         appOrigin: "http://localhost:5173",
         noteOpenedDays: 1,
         noteUnopenedDays: 30,
+        opsEmail: null,
+        reviewerEmails: [],
+        drandDownMinutes: 15,
+        drandMaxLagRounds: 20,
+        emergencyAlertHours: 12,
       },
     });
   } finally {

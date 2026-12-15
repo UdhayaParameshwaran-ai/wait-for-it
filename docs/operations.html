@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wait For It: operations runbook</title>
+<style>
+  :root { --bg:#faf8ff; --card:#fff; --text:#1c1226; --muted:#6a5f78; --line:#e3d9f2; --accent:#50125f; --tint:#f1e9fd; --warn:#fff4dc; --warnline:#e0b04a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14091d; --card:#1d1128; --text:#ede6f7; --muted:#b3a6c4; --line:#3a2a4c; --accent:#d6b8f5; --tint:#2a1a3a; --warn:#33260c; --warnline:#8a6a1f; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:40px 20px 80px; }
+  h1 { font-size:2rem; line-height:1.25; margin:0 0 4px; color:var(--accent); }
+  h2 { font-size:1.4rem; margin:48px 0 12px; padding-bottom:6px; border-bottom:2px solid var(--line); color:var(--accent); }
+  h3 { font-size:1.1rem; margin:28px 0 8px; }
+  a { color:var(--accent); }
+  .meta { color:var(--muted); margin:0 0 24px; }
+  .vision { font-size:1.35rem; border-left:5px solid var(--accent); background:var(--tint); padding:16px 20px; border-radius:6px; margin:20px 0; }
+  .note { background:var(--warn); border:1px solid var(--warnline); border-radius:8px; padding:12px 16px; margin:16px 0; }
+  nav { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 20px; }
+  nav ol { columns:2; margin:8px 0; padding-left:20px; }
+  @media (max-width:600px) { nav ol { columns:1; } }
+  .scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; background:var(--card); margin:12px 0; font-size:.95rem; }
+  th, td { border:1px solid var(--line); padding:8px 12px; text-align:left; vertical-align:top; }
+  th { background:var(--tint); }
+  .tag { display:inline-block; font-size:.72rem; font-weight:600; border:1px solid var(--warnline); background:var(--warn); border-radius:20px; padding:0 8px; margin-left:4px; white-space:nowrap; }
+  .flow { display:flex; flex-wrap:wrap; align-items:stretch; gap:8px; margin:16px 0; padding:0; list-style:none; counter-reset:s; }
+  .flow li { counter-increment:s; flex:1 1 150px; background:var(--card); border:1px solid var(--line); border-top:4px solid var(--accent); border-radius:8px; padding:10px 12px; font-size:.92rem; }
+  .flow li::before { content:counter(s); display:block; font-weight:700; color:var(--accent); }
+  ul.check { list-style:none; padding-left:4px; }
+  ul.check li::before { content:"\2610  "; color:var(--accent); }
+</style>
+</head><body><main>
+<h1>Operations runbook</h1>
+<p class="lead">What is watched, what the alerts mean, and what to do. Written for the person on call, who may be the only person.</p>
+
+<h2>1. What raises an alert</h2>
+<p>Alerts are emailed to <code>OPS_EMAIL</code> (and are always in the worker log). Each problem alerts <strong>once</strong>, and a second email says when it is over. Alerts never contain personal data.</p>
+<table>
+<tr><th>Alert</th><th>Meaning</th><th>What to do</th></tr>
+<tr><td>drand has been unreachable</td><td>No healthy drand check for 15 minutes (<code>DRAND_DOWN_MINUTES</code>), or the newest round is more than 20 rounds (one minute) behind the clock.</td><td>Check <code>https://api.drand.sh/&lt;chain&gt;/public/latest</code> from a browser. If all relays are down, items that reach their date cannot open until it is back. Nothing is lost: locks wait. If it lasts more than a day, see section 4.</td></tr>
+<tr><td>The &lt;name&gt; job is failing</td><td>A background job threw an error. The queue retries it.</td><td>Read the worker log for the job name. Common causes: database down, mail server down, storage down. The alert clears itself on the next success.</td></tr>
+<tr><td>An emergency request is waiting</td><td>A request has waited 12 hours (<code>EMERGENCY_ALERT_HOURS</code>) of the one-day promise.</td><td>Open <code>/review</code>, read it, answer or ask a question. Reviewers are emailed too.</td></tr>
+</table>
+<p><strong>Not built yet:</strong> alerts for a failed backup, a failed restore test, and an unlock email that did not go out. They need the hosting decision. Until then, use section 2 by hand.</p>
+
+<h2>2. Backups and restore tests</h2>
+<ul>
+<li><strong>Database:</strong> a daily full backup plus continuous log archiving, kept <strong>30 days</strong>. This is what makes the "deleted means deleted" promise honest: a deletion is fully gone from backups after 30 days, and the spare copies of the time keys are destroyed first, so older backups cannot open anything.</li>
+<li><strong>Files:</strong> the storage bucket has versioning off and a second copy at a different provider (the plan says "two providers"). Deleting an item removes both.</li>
+<li><strong>The escrow private key:</strong> held in the managed key service with deletion protection. Losing it means emergency and outage releases stop working. Nothing else is lost. Keep an offline copy of the recovery procedure, never of the key.</li>
+<li><strong>Restore test, monthly:</strong> restore the latest backup to a fresh database, run <code>pnpm db:migrate</code> against it, start the API against it, and check that <code>/health/ready</code> is green and a known test account can sign in. Write the date and result in the log below. A backup that has never been restored is not a backup.</li>
+</ul>
+
+<h2>3. Settings that matter</h2>
+<table>
+<tr><th>Setting</th><th>Where</th><th>Default</th></tr>
+<tr><td><code>REVIEWER_EMAILS</code></td><td>api, worker</td><td>none</td></tr>
+<tr><td><code>OPS_EMAIL</code></td><td>worker</td><td>none (log only)</td></tr>
+<tr><td><code>EMERGENCY_WAIT_HOURS</code> / <code>EMERGENCY_ANSWER_HOURS</code></td><td>api</td><td>72 / 24</td></tr>
+<tr><td><code>EMERGENCY_REASONS</code></td><td>api</td><td>six starter reasons</td></tr>
+<tr><td><code>ESCROW_PRIVATE_KEY</code></td><td>worker</td><td>none: approved requests wait until it is set</td></tr>
+<tr><td><code>DELETION_WAIT_DAYS</code>, <code>NOTE_OPENED_DAYS</code>, <code>NOTE_UNOPENED_DAYS</code></td><td>api, worker</td><td>7, 1, 30</td></tr>
+</table>
+
+<h2>4. If drand is gone for good</h2>
+<p>Locks depend on the public drand network. If it were permanently unavailable, nothing could open. The design's answer is an escrow release for outages: after the date plus a grace period, the worker would release each time key from our spare copy, and owners still need their own key to open. <strong>This is not built yet</strong>; it is the next operations task, and it should be built before a launch that promises dates.</p>
+
+<h2>5. Secrets to rotate</h2>
+<ul>
+<li>The old database address and the old push-notification private key from the first version are still in the git history of this repository. Rotate both at their providers; they are not used by this version.</li>
+<li>After any suspected leak of <code>ESCROW_PRIVATE_KEY</code>: create a new key version, switch <code>ESCROW_KEY_ID</code> and the public key, and understand that items locked earlier still use the old key until it is destroyed.</li>
+</ul>
+
+<h2>6. Restore test log</h2>
+<table><tr><th>Date</th><th>Restored from</th><th>Result</th><th>Who</th></tr><tr><td colspan="4">None yet.</td></tr></table>
+
+</main></body></html>

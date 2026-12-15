@@ -1,3 +1,5 @@
+import { checkDrand } from "./check-drand";
+import { checkOverdueEmergency } from "./check-overdue-emergency";
 import { cleanup } from "./cleanup";
 import { expireNotes } from "./expire-notes";
 import { heartbeat } from "./heartbeat";
@@ -15,4 +17,6 @@ export const jobs: JobDefinition[] = [
   expireNotes,
   releaseEmergency,
   purgeEmergencyReasons,
+  checkDrand,
+  checkOverdueEmergency,
 ];

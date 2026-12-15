@@ -6,3 +6,4 @@ export * from "./vault";
 export * from "./deletion";
 export * from "./notes";
 export * from "./emergency";
+export * from "./ops";

@@ -1,4 +1,5 @@
 import { createDatabase, createLogger, s3ObjectStore, smtpMailer, systemClock } from "@wfi/server";
+import { httpDrand } from "./drand";
 import { localEscrowKeys } from "./escrow-keys";
 import { readConfig } from "./config";
 import { createWorker } from "./worker";
@@ -20,9 +21,15 @@ const worker = createWorker({
     appOrigin: config.appOrigin,
     noteOpenedDays: config.noteOpenedDays,
     noteUnopenedDays: config.noteUnopenedDays,
+    opsEmail: config.opsEmail,
+    reviewerEmails: config.reviewerEmails,
+    drandDownMinutes: config.drandDownMinutes,
+    drandMaxLagRounds: config.drandMaxLagRounds,
+    emergencyAlertHours: config.emergencyAlertHours,
   },
   storage: s3ObjectStore(config.storage),
   mailer,
+  drand: httpDrand(config.drandRelays),
   ...(config.escrowKeys ? { escrowKeys: localEscrowKeys(config.escrowKeys) } : {}),
 });
 

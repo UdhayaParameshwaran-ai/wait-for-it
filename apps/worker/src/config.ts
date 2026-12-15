@@ -10,6 +10,31 @@ const schema = z.object({
   ESCROW_KEY_ID: z.string().min(1).default("dev-1"),
   /** Base64 PKCS8 of the escrow private key. Optional: without it, emergency releases wait. */
   ESCROW_PRIVATE_KEY: z.string().min(100).optional(),
+  /** Where alerts are emailed. Without it they are only logged. */
+  OPS_EMAIL: z.email().optional(),
+  REVIEWER_EMAILS: z
+    .string()
+    .default("")
+    .transform((v) =>
+      v
+        .split(",")
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  DRAND_RELAYS: z
+    .string()
+    .default(
+      "https://api.drand.sh,https://drand.cloudflare.com,https://api2.drand.sh,https://api3.drand.sh",
+    )
+    .transform((v) =>
+      v
+        .split(",")
+        .map((e) => e.trim())
+        .filter(Boolean),
+    ),
+  DRAND_DOWN_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+  DRAND_MAX_LAG_ROUNDS: z.coerce.number().int().min(1).max(10_000).default(20),
+  EMERGENCY_ALERT_HOURS: z.coerce.number().min(0.1).max(720).default(12),
   APP_ORIGIN: z.url().default("http://localhost:5173"),
   SMTP_URL: z.url().default("smtp://localhost:1025"),
   MAIL_FROM: z.string().min(3).default("Wait For It <no-reply@localhost>"),
@@ -27,6 +52,12 @@ export function readConfig(source?: Record<string, string | undefined>) {
     logLevel: env.LOG_LEVEL,
     sessionIdleDays: env.SESSION_IDLE_DAYS,
     appOrigin: env.APP_ORIGIN,
+    opsEmail: env.OPS_EMAIL ?? null,
+    reviewerEmails: env.REVIEWER_EMAILS,
+    drandRelays: env.DRAND_RELAYS,
+    drandDownMinutes: env.DRAND_DOWN_MINUTES,
+    drandMaxLagRounds: env.DRAND_MAX_LAG_ROUNDS,
+    emergencyAlertHours: env.EMERGENCY_ALERT_HOURS,
     escrowKeys: env.ESCROW_PRIVATE_KEY ? { [env.ESCROW_KEY_ID]: env.ESCROW_PRIVATE_KEY } : null,
     noteOpenedDays: env.NOTE_OPENED_DAYS,
     noteUnopenedDays: env.NOTE_UNOPENED_DAYS,
