@@ -71,7 +71,12 @@ async function run(send: (m: MailMessage) => Promise<void>) {
       clock: fixedClock(now),
       storage: memoryObjectStore(),
       mailer: { send },
-      config: { sessionIdleDays: 7, appOrigin: "https://app.example" },
+      config: {
+        sessionIdleDays: 7,
+        appOrigin: "https://app.example",
+        noteOpenedDays: 1,
+        noteUnopenedDays: 30,
+      },
     });
   } finally {
     await database.close();

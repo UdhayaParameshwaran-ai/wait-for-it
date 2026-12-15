@@ -1,7 +1,6 @@
 import type { Me, SessionInfo } from "@wfi/contracts";
-import type { Db } from "@wfi/db";
+import { AuditAction, recordAudit, type Db } from "@wfi/db";
 import { newId, UnauthenticatedError, type Clock, type Logger, type Mailer } from "@wfi/server";
-import { AuditAction, recordAudit } from "../audit/audit";
 
 import { signInLinkEmail } from "../notifications/templates";
 import { authRepository as repo, type SessionRow, type UserRow } from "./auth.repository";

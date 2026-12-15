@@ -1,5 +1,6 @@
-import { auditEvents, type Executor } from "@wfi/db";
 import { newId } from "@wfi/server";
+import type { Executor } from "./executor";
+import { auditEvents } from "./schema";
 
 /** Every action the audit log knows. Add new ones here; never pass free text. */
 export const AuditAction = {
@@ -14,6 +15,11 @@ export const AuditAction = {
   PasswordReset: "vault.password_reset",
   ItemLocked: "vault.item_locked",
   ItemDownloaded: "vault.item_downloaded",
+  NoteCreated: "note.created",
+  NoteDeletionRequested: "note.deletion_requested",
+  NoteDeletionCancelled: "note.deletion_cancelled",
+  NoteDeleted: "note.deleted",
+  NoteExpired: "note.expired",
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 

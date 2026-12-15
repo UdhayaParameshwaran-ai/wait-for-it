@@ -3,20 +3,31 @@
  * non-extractable key: nothing, including this worker, can read its bytes. It is
  * forgotten on lock, sign-out, idle timeout, or when the tab closes.
  */
-import type { CommitItemRequest, VaultItemDetail } from "@wfi/contracts";
+import type {
+  CommitItemRequest,
+  CreateNoteRequest,
+  NoteView,
+  VaultItemDetail,
+} from "@wfi/contracts";
 import {
   changeVaultPassword,
+  createDeleteToken,
   createExport,
   createVault,
+  decodeNoteKey,
   decodePayload,
   drandQuicknet,
+  encodeNoteKey,
   encodePayload,
   fromBase64,
   generatePassword,
+  hashDeleteToken,
   importEscrowPublicKey,
   InvalidRecoveryCodeError,
   lockItem,
+  lockNote,
   openItem,
+  openNote,
   openItemMeta,
   proveRecoveryCode,
   resetVaultPasswordWithRecoveryCode,
@@ -28,6 +39,7 @@ import {
   unlockWithRecoveryCode,
   WrongPasswordError,
   type ItemMeta,
+  type Note,
   type Payload,
   type WrappedVaultKeys,
 } from "@wfi/crypto";
@@ -58,6 +70,13 @@ async function attempt(open: () => Promise<CryptoKey>): Promise<UnlockResult> {
     throw error;
   }
 }
+
+export type NoteLockRequest = {
+  noteId: string;
+  note: Note;
+  unlockAt: Date;
+  escrow: { keyId: string; publicKey: string };
+};
 
 export type LockRequest = {
   itemId: string;
@@ -126,6 +145,53 @@ const api = {
   },
 
   generatePassword: () => generatePassword({ length: 24 }),
+
+  /**
+   * Locks a note for someone else. Returns what goes to the server, and what stays with the
+   * sender: the key for the recipient's link, and the private delete token.
+   */
+  async lockNote(request: NoteLockRequest) {
+    const locked = await lockNote({
+      noteId: request.noteId,
+      note: request.note,
+      unlockAt: request.unlockAt,
+      timeLock,
+      escrowPublicKey: await importEscrowPublicKey(request.escrow.publicKey),
+    });
+    const deleteToken = createDeleteToken();
+    const body: CreateNoteRequest = {
+      id: request.noteId,
+      ciphertext: toBase64(locked.ciphertext),
+      deleteTokenHash: await hashDeleteToken(deleteToken),
+      lock: {
+        scheme: "drand-quicknet",
+        round: locked.round,
+        unlockAt: request.unlockAt.toISOString(),
+        timeShareLocked: locked.timeShareLocked,
+      },
+      escrow: { keyId: request.escrow.keyId, timeShare: locked.escrowTimeShare },
+    };
+    return { body, key: encodeNoteKey(locked.userShare), deleteToken };
+  },
+
+  /** Opens a note with the key from its link and the public drand beacon for its round. */
+  async openNote(
+    noteId: string,
+    key: string,
+    view: Extract<NoteView, { state: "open" }>,
+  ): Promise<Note> {
+    const timeShare = await timeLock.unlock(
+      view.timeShare.round,
+      view.timeShare.locked,
+      new Date(),
+    );
+    return openNote({
+      noteId,
+      userShare: decodeNoteKey(key),
+      timeShare,
+      ciphertext: fromBase64(view.ciphertext),
+    });
+  },
 
   /** The size the encrypted file will have, so space can be reserved before encrypting. */
   encryptedSize: (payload: Payload) => sealedSize(encodePayload(payload).length),

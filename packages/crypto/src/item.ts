@@ -6,7 +6,7 @@ import { subkey } from "./kdf";
 import type { TimeLock } from "./timelock";
 
 /** Content key = HKDF-SHA-256(U ‖ T). Never stored. */
-async function contentKey(userShare: Uint8Array, timeShare: Uint8Array) {
+export async function contentKey(userShare: Uint8Array, timeShare: Uint8Array) {
   const ikm = concat(userShare, timeShare);
   const raw = await subkey(ikm, "content");
   const key = await importAesKey(raw);

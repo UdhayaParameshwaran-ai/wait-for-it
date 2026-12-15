@@ -24,21 +24,27 @@ export const createItemResponseSchema = z.object({
   uploadExpiresAt: z.iso.datetime(),
 });
 
+/** The time-locked share of the content key, and the unlock moment it was locked to. */
+export const lockInputSchema = z.strictObject({
+  scheme: z.literal("drand-quicknet"),
+  round: z.int().positive(),
+  unlockAt: z.iso.datetime(),
+  timeShareLocked: z.string().min(1).max(8192),
+});
+
+/** Our spare copy of the time share, encrypted in the browser to the escrow key. */
+export const escrowInputSchema = z.strictObject({
+  keyId: z.string().min(1).max(100),
+  timeShare: base64Bytes(256, 600),
+});
+
 /** Step 2: after the upload, record the lock. From here the item cannot change. */
 export const commitItemRequestSchema = z.strictObject({
   encryptedMeta: base64Bytes(30, 1024),
   userShareWrapped: base64Bytes(66),
   contentSha256: base64Bytes(32),
-  lock: z.strictObject({
-    scheme: z.literal("drand-quicknet"),
-    round: z.int().positive(),
-    unlockAt: z.iso.datetime(),
-    timeShareLocked: z.string().min(1).max(8192),
-  }),
-  escrow: z.strictObject({
-    keyId: z.string().min(1).max(100),
-    timeShare: base64Bytes(256, 600),
-  }),
+  lock: lockInputSchema,
+  escrow: escrowInputSchema,
 });
 export type CommitItemRequest = z.infer<typeof commitItemRequestSchema>;
 

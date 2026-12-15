@@ -7,3 +7,4 @@ export * from "./logger";
 export * from "./queues";
 export * from "./storage";
 export * from "./mailer";
+export * from "./notes";

@@ -373,7 +373,7 @@
   <tr><td>Vault items</td><td><code>POST /v1/vault/items</code> (returns upload link), <code>POST /v1/vault/items/:id/commit</code>, <code>GET /v1/vault/items</code>, <code>GET /v1/vault/items/:id</code>, <code>GET /v1/vault/items/:id/content</code> (short-lived download link; audited), <code>GET /v1/vault/lock-options</code> (limits and the escrow public key), <code>GET /v1/vault/items/:id/time-share</code> (only after a release). The export file is built in the browser from the item, the vault keys and the downloaded content</td></tr>
   <tr><td>Deletion</td><td><code>POST /v1/vault/items/:id/deletion</code>, <code>DELETE /v1/vault/items/:id/deletion</code></td></tr>
   <tr><td>Emergency</td><td><code>POST /v1/emergency-requests</code>, <code>GET /v1/emergency-requests</code>, <code>POST /v1/emergency-requests/:id/cancel</code></td></tr>
-  <tr><td>Notes</td><td><code>POST /v1/notes</code>, <code>GET /v1/notes/:id</code>, <code>POST /v1/notes/:id/deletion</code> (needs delete token), <code>DELETE /v1/notes/:id/deletion</code></td></tr>
+  <tr><td>Notes <span class="tag">Built</span></td><td>No sign-in, every route rate limited. <code>GET /v1/notes/options</code> (lock limits, escrow public key), <code>POST /v1/notes</code>, <code>GET /v1/notes/:id</code> (countdown before the reveal; the note on and after it; the first read sets "opened at"). The sender proves themselves with the delete token in the request body: <code>POST /v1/notes/:id/manage</code>, <code>POST /v1/notes/:id/deletion</code> (starts the 7-day wait), <code>POST /v1/notes/:id/deletion/cancel</code>. Deletion and cancelling use <code>POST</code> with the token in the body, not <code>DELETE</code>, so the token never lands in a URL or a log line.</td></tr>
   <tr><td>Admin</td><td><code>GET /v1/admin/emergency-requests</code>, <code>POST /v1/admin/emergency-requests/:id/decision</code></td></tr>
   <tr><td>Health</td><td><code>GET /health/live</code>, <code>GET /health/ready</code></td></tr>
 </table></div>
@@ -491,7 +491,7 @@
   <li><strong><code>Referrer-Policy: no-referrer</code></strong>, so links never leak.</li>
   <li><strong>No third-party scripts</strong> on vault and note pages: no analytics, ads or chat widgets. Fonts and icons are self-hosted.</li>
   <li>React's escaping only; <code>dangerouslySetInnerHTML</code> is banned by lint.</li>
-  <li>The note link fragment is read once and removed from the address bar.</li>
+  <li>The note key stays after the <code>#</code>, so it never reaches a server. It is <em>not</em> removed from the address bar on a note page, because a reload and the countdown need it; only the sign-in link strips its token. The page also sends no referrer, so the link cannot leak onward.</li>
   <li>Opened content is shown, not cached; copying a generated password clears the clipboard after 30 seconds where the browser allows <span class="tag">Proposed</span>.</li>
 </ul>
 

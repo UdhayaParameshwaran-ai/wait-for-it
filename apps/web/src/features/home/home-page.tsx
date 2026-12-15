@@ -10,6 +10,9 @@ export function HomePage() {
       <p className="text-stone-600">
         Passwords, notes and small files that can't be opened early, not even by you.
       </p>
+      <Link to="/notes/new" className="font-medium underline underline-offset-4">
+        Lock a note for someone, no account needed
+      </Link>
       {me.isSuccess &&
         (me.data ? (
           <Link to="/account" className="font-medium underline underline-offset-4">

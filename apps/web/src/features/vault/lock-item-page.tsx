@@ -4,6 +4,7 @@ import type { ItemKind, Payload } from "@wfi/crypto";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { messageFor } from "../../shared/api/client";
+import { errorText } from "../../shared/lib/error-text";
 import {
   commitItem,
   createItem,
@@ -297,7 +298,7 @@ function Review({
       await queryClient.invalidateQueries({ queryKey: ["vault"] });
       navigate(`/vault/items/${created.id}`, { replace: true });
     } catch (e) {
-      setError(e instanceof Error && !("code" in e) ? e.message : messageFor(e));
+      setError(errorText(e));
       setStage(null);
     }
   }

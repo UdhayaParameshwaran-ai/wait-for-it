@@ -29,6 +29,13 @@ export const testConfig: AppConfig = {
     maxLockDays: 3650,
     uploadLinkMinutes: 30,
   },
+  notes: {
+    maxBytes: 20_000,
+    openedDays: 1,
+    unopenedDays: 30,
+    deletionWaitDays: 7,
+    createsPerHour: 1000,
+  },
   escrow: {
     keyId: "test-escrow-1",
     publicKey: "TUlJQklqQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FROEFNSUlCQ2dLQ0FRRUE=",

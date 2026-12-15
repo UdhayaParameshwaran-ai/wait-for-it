@@ -2,7 +2,14 @@ import type { Db } from "@wfi/db";
 import type { Clock, Logger, Mailer, ObjectStore } from "@wfi/server";
 import type { Job } from "pg-boss";
 
-export type WorkerSettings = { sessionIdleDays: number; appOrigin: string };
+export type WorkerSettings = {
+  sessionIdleDays: number;
+  appOrigin: string;
+  /** Days a note lives after it is first opened. */
+  noteOpenedDays: number;
+  /** Days a note that was never opened lives after its reveal. */
+  noteUnopenedDays: number;
+};
 
 export type JobContext = {
   logger: Logger;

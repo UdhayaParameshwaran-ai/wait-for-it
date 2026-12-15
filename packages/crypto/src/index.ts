@@ -7,6 +7,7 @@ export * from "./format";
 export * from "./item";
 export * from "./item-meta";
 export * from "./kdf";
+export * from "./note";
 export * from "./keys";
 export * from "./passwords";
 export * from "./payload";

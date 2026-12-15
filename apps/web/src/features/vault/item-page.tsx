@@ -4,6 +4,7 @@ import type { ItemMeta, Payload } from "@wfi/crypto";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { messageFor } from "../../shared/api/client";
+import { errorText } from "../../shared/lib/error-text";
 import { fetchContent, fetchItem, fetchVaultKeys, vaultQueryKeys } from "../../shared/api/vault";
 import { cryptoWorker } from "../../shared/crypto/crypto-worker";
 import { useNow } from "../../shared/hooks/use-now";
@@ -17,10 +18,6 @@ import { VaultGate } from "./vault-gate";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "medium" });
 const back = { to: "/vault", label: "Your vault" };
-
-/** Worker errors arrive as plain Errors with readable messages; API errors map through messageFor. */
-const errorText = (e: unknown) =>
-  e instanceof Error && !("code" in e) ? e.message : messageFor(e);
 
 export function ItemPage() {
   return (

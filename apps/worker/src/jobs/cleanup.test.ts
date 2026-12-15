@@ -67,7 +67,12 @@ function runCleanup(db: ReturnType<typeof createDatabase>["db"]) {
     storage,
     mailer: { send: async () => {} },
     clock: fixedClock(now),
-    config: { sessionIdleDays: 7, appOrigin: "http://localhost:5173" },
+    config: {
+      sessionIdleDays: 7,
+      appOrigin: "http://localhost:5173",
+      noteOpenedDays: 1,
+      noteUnopenedDays: 30,
+    },
   });
 }
 

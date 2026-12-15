@@ -17,6 +17,8 @@ import { googleRoutes } from "./modules/auth/google.routes";
 import { healthRoutes } from "./modules/health/health.routes";
 import { accountsRoutes } from "./modules/accounts/accounts.routes";
 import { createAccountsService } from "./modules/accounts/accounts.service";
+import { notesRoutes } from "./modules/notes/notes.routes";
+import { createNotesService } from "./modules/notes/notes.service";
 import { vaultRoutes } from "./modules/vault/vault.routes";
 import { createVaultService } from "./modules/vault/vault.service";
 import { registerErrorHandler } from "./plugins/error-handler";
@@ -39,6 +41,17 @@ export type AppConfig = {
     minLockDays: number;
     maxLockDays: number;
     uploadLinkMinutes: number;
+  };
+  notes: {
+    /** The biggest encrypted message accepted. */
+    maxBytes: number;
+    /** How long a note lives after it is first opened. */
+    openedDays: number;
+    /** How long a note that nobody opened lives after its reveal. */
+    unopenedDays: number;
+    /** The wait before a deletion happens, during which it can be cancelled. */
+    deletionWaitDays: number;
+    createsPerHour: number;
   };
   /** The public half of the escrow key, given to browsers to protect our spare copy of T. */
   escrow: { keyId: string; publicKey: string };
@@ -118,6 +131,13 @@ export function buildApp(deps: AppDeps) {
     config: deps.config,
   });
   app.register(vaultRoutes(auth, vault));
+
+  const notes = createNotesService({
+    db: deps.database.db,
+    clock: deps.clock,
+    config: deps.config,
+  });
+  app.register(notesRoutes(notes, { createsPerHour: deps.config.notes.createsPerHour }));
 
   return app;
 }

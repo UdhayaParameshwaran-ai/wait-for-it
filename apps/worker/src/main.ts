@@ -14,7 +14,12 @@ const worker = createWorker({
   db: database.db,
   clock: systemClock,
   logger,
-  config: { sessionIdleDays: config.sessionIdleDays, appOrigin: config.appOrigin },
+  config: {
+    sessionIdleDays: config.sessionIdleDays,
+    appOrigin: config.appOrigin,
+    noteOpenedDays: config.noteOpenedDays,
+    noteUnopenedDays: config.noteUnopenedDays,
+  },
   storage: s3ObjectStore(config.storage),
   mailer,
 });

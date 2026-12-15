@@ -4,9 +4,8 @@ import type {
   VaultKeys,
   VaultSetupRequest,
 } from "@wfi/contracts";
-import type { Db } from "@wfi/db";
+import { AuditAction, recordAudit, type Db } from "@wfi/db";
 import { ConflictError, ForbiddenError, NotFoundError, type Clock } from "@wfi/server";
-import { AuditAction, recordAudit } from "../audit/audit";
 import type { Authenticated, RequestContext } from "../auth/auth.service";
 import { hashProof, proofMatches } from "./password-proof";
 import { accountsRepository as repo } from "./accounts.repository";

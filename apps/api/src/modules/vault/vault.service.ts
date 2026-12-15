@@ -6,7 +6,7 @@ import {
   type VaultItemDetail,
 } from "@wfi/contracts";
 import { quicknetRounds } from "@wfi/crypto";
-import type { Db } from "@wfi/db";
+import { AuditAction, recordAudit, type Db } from "@wfi/db";
 import {
   ConflictError,
   NotFoundError,
@@ -17,13 +17,10 @@ import {
 } from "@wfi/server";
 import { randomUUID } from "node:crypto";
 import type { AppConfig } from "../../app";
-import { AuditAction, recordAudit } from "../audit/audit";
 import type { Authenticated, RequestContext } from "../auth/auth.service";
+import { checkLock } from "./lock-rules";
 import { vaultRepository as repo } from "./vault.repository";
 
-const DAY = 24 * 60 * 60 * 1000;
-/** A date picked moments ago for "1 day from now" must still be accepted. */
-const DATE_SLACK = 15 * 60 * 1000;
 const DOWNLOAD_LINK_SECONDS = 5 * 60;
 const MB = 1024 * 1024;
 
@@ -59,38 +56,6 @@ export function createVaultService({ db, clock, storage, config }: Deps) {
     const row = await repo.findOwned(db, auth.user.id, id);
     if (!row || row.status === "uploading") throw new NotFoundError("Item not found.");
     return row;
-  }
-
-  function checkLock(input: CommitItemRequest, now: Date) {
-    const unlockAt = new Date(input.lock.unlockAt);
-    const problems: { field: string; message: string }[] = [];
-    if (unlockAt <= now) {
-      problems.push({ field: "lock.unlockAt", message: "Choose a date in the future." });
-    } else if (unlockAt.getTime() < now.getTime() + limits.minLockDays * DAY - DATE_SLACK) {
-      problems.push({
-        field: "lock.unlockAt",
-        message: `Choose a date at least ${limits.minLockDays} day(s) ahead.`,
-      });
-    }
-    if (unlockAt.getTime() > now.getTime() + limits.maxLockDays * DAY + DATE_SLACK) {
-      problems.push({
-        field: "lock.unlockAt",
-        message: `Choose a date at most ${limits.maxLockDays} days ahead.`,
-      });
-    }
-    if (input.lock.round !== quicknetRounds.roundAt(unlockAt)) {
-      problems.push({
-        field: "lock.round",
-        message: "The time-lock round does not match the date.",
-      });
-    }
-    if (input.escrow.keyId !== config.escrow.keyId) {
-      problems.push({
-        field: "escrow.keyId",
-        message: "This escrow key is no longer used. Reload and try again.",
-      });
-    }
-    if (problems.length > 0) throw new ValidationError(problems);
   }
 
   return {
@@ -163,7 +128,7 @@ export function createVaultService({ db, clock, storage, config }: Deps) {
       if (item.status !== "uploading") throw new ConflictError("This item is already locked.");
       if (item.uploadExpiresAt! <= now)
         throw new ConflictError("The upload took too long. Please start again.");
-      checkLock(input, now);
+      checkLock(input, now, limits, config.escrow.keyId);
 
       const stored = await storage.size(item.storageKey);
       if (stored !== item.sizeBytes) {

@@ -43,6 +43,11 @@ const schema = z.object({
   LOCK_MIN_DAYS: z.coerce.number().int().min(0).default(1),
   LOCK_MAX_DAYS: z.coerce.number().int().min(1).default(3650),
   UPLOAD_LINK_MINUTES: z.coerce.number().int().min(5).max(120).default(30),
+  NOTE_MAX_BYTES: z.coerce.number().int().min(1000).max(60_000).default(20_000),
+  NOTE_OPENED_DAYS: z.coerce.number().min(0.01).max(30).default(1),
+  NOTE_UNOPENED_DAYS: z.coerce.number().min(1).max(365).default(30),
+  DELETION_WAIT_DAYS: z.coerce.number().min(0).max(30).default(7),
+  NOTE_CREATES_PER_HOUR: z.coerce.number().int().positive().default(20),
 });
 
 export function readConfig(source?: Record<string, string | undefined>) {
@@ -89,6 +94,13 @@ export function readConfig(source?: Record<string, string | undefined>) {
       secretAccessKey: env.STORAGE_SECRET_ACCESS_KEY,
     },
     escrow: { keyId: env.ESCROW_KEY_ID, publicKey: env.ESCROW_PUBLIC_KEY },
+    notes: {
+      maxBytes: env.NOTE_MAX_BYTES,
+      openedDays: env.NOTE_OPENED_DAYS,
+      unopenedDays: env.NOTE_UNOPENED_DAYS,
+      deletionWaitDays: env.DELETION_WAIT_DAYS,
+      createsPerHour: env.NOTE_CREATES_PER_HOUR,
+    },
     vault: {
       maxFileBytes: Math.floor(env.VAULT_MAX_FILE_MB * 1024 * 1024),
       quotaBytes: Math.floor(env.VAULT_QUOTA_MB * 1024 * 1024),

@@ -16,6 +16,8 @@ describe("readConfig", () => {
       logLevel: "info",
       sessionIdleDays: 7,
       appOrigin: "http://localhost:5173",
+      noteOpenedDays: 1,
+      noteUnopenedDays: 30,
       smtpUrl: "smtp://localhost:1025",
       mailFrom: "Wait For It <no-reply@localhost>",
       storage: {

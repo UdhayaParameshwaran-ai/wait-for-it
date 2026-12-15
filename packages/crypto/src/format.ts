@@ -28,5 +28,6 @@ export const BlobKind = {
   Content: 4,
   EscrowTimeShare: 5,
   ItemMeta: 6,
+  Note: 7,
 } as const;
 export type BlobKind = (typeof BlobKind)[keyof typeof BlobKind];
