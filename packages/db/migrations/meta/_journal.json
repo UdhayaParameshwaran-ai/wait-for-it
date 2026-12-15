@@ -29,6 +29,20 @@
       "when": 1796902314422,
       "tag": "0003_vault_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797330681596,
+      "tag": "0004_recovery_proof",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797331197536,
+      "tag": "0005_worker_unlock_notice_grants",
+      "breakpoints": true
     }
   ]
 }

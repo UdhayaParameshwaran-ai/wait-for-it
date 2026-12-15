@@ -1,0 +1,1 @@
+ALTER TABLE "account"."vault_keys" ADD COLUMN "recovery_proof_hash" "bytea";

@@ -7,6 +7,8 @@ import { meQueryKey, useMe } from "../../shared/hooks/use-me";
 import { Alert } from "../../shared/ui/alert";
 import { Button } from "../../shared/ui/button";
 import { Page } from "../../shared/ui/page";
+import { RecoveryCodeCheck } from "./recovery-code-check";
+import { VaultPasswordForm } from "./vault-password-form";
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -47,6 +49,19 @@ export function AccountPage() {
           {me.vaultSetUp ? "Open your vault" : "Set up your vault"}
         </Link>
       </section>
+
+      {me.vaultSetUp && (
+        <>
+          <section className="flex flex-col gap-3">
+            <h2 className="text-lg font-semibold">Vault password</h2>
+            <VaultPasswordForm />
+          </section>
+          <section className="flex flex-col gap-3">
+            <h2 className="text-lg font-semibold">Recovery code</h2>
+            <RecoveryCodeCheck due={me.recoveryCheckDue} />
+          </section>
+        </>
+      )}
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold" id="devices-heading">

@@ -111,6 +111,27 @@ describe("vault.items", () => {
   });
 });
 
+describe("what the worker may touch for unlock notices", () => {
+  it("reads only the id and email of users, and marks items as told but changes nothing else", async () => {
+    const userId = await insertUser();
+    const itemId = await insertUploading(userId);
+    const { rows } = await worker.query("select id, email from account.users where id = $1", [
+      userId,
+    ]);
+    expect(rows).toHaveLength(1);
+    await expect(
+      worker.query("select role from account.users where id = $1", [userId]),
+    ).rejects.toThrow(/permission denied/);
+    await worker.query("update vault.items set unlock_notified_at = now() where id = $1", [itemId]);
+    await expect(
+      worker.query("update vault.items set status = 'locked' where id = $1", [itemId]),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      worker.query("update vault.items set size_bytes = 1 where id = $1", [itemId]),
+    ).rejects.toThrow(/permission denied/);
+  });
+});
+
 describe("timelock.locks", () => {
   it("must open after it was made", async () => {
     await expect(insertLock(new Date(Date.now() - DAY))).rejects.toThrow(/check constraint/);

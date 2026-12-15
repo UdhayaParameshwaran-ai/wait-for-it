@@ -2,7 +2,7 @@ import cookie from "@fastify/cookie";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import type { Db } from "@wfi/db";
-import type { Clock, Logger, ObjectStore } from "@wfi/server";
+import type { Clock, Logger, Mailer, ObjectStore } from "@wfi/server";
 import Fastify, { type FastifyBaseLogger } from "fastify";
 import {
   jsonSchemaTransform,
@@ -15,7 +15,6 @@ import { createAuthService } from "./modules/auth/auth.service";
 import type { GoogleSignIn } from "./modules/auth/google";
 import { googleRoutes } from "./modules/auth/google.routes";
 import { healthRoutes } from "./modules/health/health.routes";
-import type { Mailer } from "./modules/notifications/mailer";
 import { accountsRoutes } from "./modules/accounts/accounts.routes";
 import { createAccountsService } from "./modules/accounts/accounts.service";
 import { vaultRoutes } from "./modules/vault/vault.routes";

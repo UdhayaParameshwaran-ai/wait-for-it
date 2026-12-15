@@ -144,20 +144,104 @@ describe("changing the vault password", () => {
   });
 });
 
+function resetBody(recoveryProof: string, keyVersion: number, newPasswordProof = b64(32)) {
+  return {
+    recoveryProof,
+    keyVersion,
+    kdfParams,
+    kdfSalt: b64(16),
+    masterKeyByPassword: b64(60),
+    newPasswordProof,
+  };
+}
+
+describe("resetting a forgotten vault password", () => {
+  it("sets a new password when the recovery code is proven, and the new password then works", async () => {
+    ctx = dbTestApp();
+    const { send, recoveryProof, body } = await userWithVault();
+    const reset = resetBody(recoveryProof, 1);
+    expect((await send("POST", "/v1/vault/password/reset", reset)).statusCode).toBe(204);
+    const keys = (await send("GET", "/v1/vault/keys")).json();
+    expect(keys).toMatchObject({
+      keyVersion: 2,
+      masterKeyByPassword: reset.masterKeyByPassword,
+      masterKeyByRecovery: body.masterKeyByRecovery,
+    });
+    // The new password now counts for sensitive actions.
+    expect(
+      (await send("PUT", "/v1/vault/password", changeBody(reset.newPasswordProof, 2))).statusCode,
+    ).toBe(204);
+  });
+
+  it("refuses a wrong recovery proof, records it, and changes nothing", async () => {
+    ctx = dbTestApp();
+    const { send, userId } = await userWithVault();
+    const res = await send("POST", "/v1/vault/password/reset", resetBody(b64(32), 1));
+    expect(res.statusCode).toBe(403);
+    expect((await send("GET", "/v1/vault/keys")).json().keyVersion).toBe(1);
+    const events = await superuserQuery<{ action: string }>(
+      "select action from audit.events where actor_id = $1 and outcome = 'denied'",
+      [userId],
+    );
+    expect(events).toEqual([{ action: "vault.recovery_rejected" }]);
+  });
+
+  it("is limited like password guesses", async () => {
+    ctx = dbTestApp();
+    const { send } = await userWithVault();
+    let last = 0;
+    for (let i = 0; i < 12; i++) {
+      last = (await send("POST", "/v1/vault/password/reset", resetBody(b64(32), 1))).statusCode;
+    }
+    expect(last).toBe(429);
+  });
+
+  it("is audited when it works", async () => {
+    ctx = dbTestApp();
+    const { send, userId, recoveryProof } = await userWithVault();
+    await send("POST", "/v1/vault/password/reset", resetBody(recoveryProof, 1));
+    const events = await superuserQuery<{ action: string }>(
+      "select action from audit.events where actor_id = $1 and action = 'vault.password_reset'",
+      [userId],
+    );
+    expect(events).toHaveLength(1);
+  });
+
+  it("cannot be used on a vault made before recovery proofs existed", async () => {
+    ctx = dbTestApp();
+    const { send, userId, recoveryProof } = await userWithVault();
+    await superuserQuery(
+      "update account.vault_keys set recovery_proof_hash = null where user_id = $1",
+      [userId],
+    );
+    expect(
+      (await send("POST", "/v1/vault/password/reset", resetBody(recoveryProof, 1))).statusCode,
+    ).toBe(403);
+  });
+});
+
 describe("yearly recovery code check", () => {
   it("is due a year after the last check and cleared by checking again", async () => {
     ctx = dbTestApp();
-    const { email } = await userWithVault();
+    const { email, recoveryProof } = await userWithVault();
     ctx.clock.advance(366 * DAY);
     const send = requestAs(ctx, (await signInAs(ctx, email)).cookie);
     expect((await send("GET", "/v1/me")).json().recoveryCheckDue).toBe(true);
-    expect((await send("POST", "/v1/vault/recovery-check")).statusCode).toBe(204);
+    expect(
+      (await send("POST", "/v1/vault/recovery-check", { recoveryProof: b64(32) })).statusCode,
+    ).toBe(403);
+    expect((await send("GET", "/v1/me")).json().recoveryCheckDue).toBe(true);
+    expect((await send("POST", "/v1/vault/recovery-check", { recoveryProof })).statusCode).toBe(
+      204,
+    );
     expect((await send("GET", "/v1/me")).json().recoveryCheckDue).toBe(false);
   });
 
   it("needs a vault first", async () => {
     ctx = dbTestApp();
     const send = requestAs(ctx, (await signInAs(ctx)).cookie);
-    expect((await send("POST", "/v1/vault/recovery-check")).statusCode).toBe(404);
+    expect(
+      (await send("POST", "/v1/vault/recovery-check", { recoveryProof: b64(32) })).statusCode,
+    ).toBe(404);
   });
 });

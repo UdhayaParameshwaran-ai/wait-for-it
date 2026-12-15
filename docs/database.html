@@ -225,6 +225,7 @@
   <tr><td><code>master_key_by_password</code></td><td><code>bytea</code></td><td>M, encrypted with the vault password key</td></tr>
   <tr><td><code>master_key_by_recovery</code></td><td><code>bytea</code></td><td>M, encrypted with the recovery code key</td></tr>
   <tr><td><code>password_proof_hash</code></td><td><code>bytea</code></td><td>Checks the vault password for sensitive actions, without learning anything that opens M</td></tr>
+  <tr><td><code>recovery_proof_hash</code></td><td><code>bytea</code> null</td><td>The same idea for the recovery code: lets us check "I still have it" and reset a forgotten vault password, without learning anything that opens M. Null only for vaults made before it existed (they cannot use the reset)</td></tr>
   <tr><td><code>key_version</code></td><td><code>int</code></td><td>Increases on each password or recovery change</td></tr>
   <tr><td><code>updated_at</code></td><td><code>timestamptz</code></td><td></td></tr>
 </table></div>

@@ -8,7 +8,9 @@ import { TEST_KDF_PARAMS } from "./kdf";
 import {
   changeVaultPassword,
   createVault,
+  proveRecoveryCode,
   proveVaultPassword,
+  resetVaultPasswordWithRecoveryCode,
   unlockWithPassword,
   unlockWithRecoveryCode,
 } from "./keys";
@@ -93,5 +95,62 @@ describe("changing the vault password", () => {
     await expect(
       changeVaultPassword(vault.setup, "guess", "new password", TEST_KDF_PARAMS),
     ).rejects.toBeInstanceOf(WrongPasswordError);
+  });
+});
+
+describe("the recovery proof", () => {
+  it("is made at setup, and recomputed from the code alone", async () => {
+    const vault = await createVault(PASSWORD, TEST_KDF_PARAMS);
+    expect(vaultSetupRequestSchema.parse(vault.setup).recoveryProof).toBe(
+      await proveRecoveryCode(vault.recoveryCode),
+    );
+  });
+
+  it("differs from the password proof and from the key that wraps M", async () => {
+    const vault = await createVault(PASSWORD, TEST_KDF_PARAMS);
+    expect(vault.setup.recoveryProof).not.toBe(vault.setup.passwordProof);
+    expect(vault.setup.recoveryProof).not.toBe(vault.setup.masterKeyByRecovery);
+  });
+
+  it("differs for another code", async () => {
+    const a = await createVault(PASSWORD, TEST_KDF_PARAMS);
+    const b = await createVault(PASSWORD, TEST_KDF_PARAMS);
+    expect(a.setup.recoveryProof).not.toBe(b.setup.recoveryProof);
+  });
+});
+
+describe("resetting a forgotten vault password with the recovery code", () => {
+  it("sets a new password for the same master key, and the code keeps working", async () => {
+    const vault = await createVault(PASSWORD, TEST_KDF_PARAMS);
+    const reset = await resetVaultPasswordWithRecoveryCode(
+      vault.setup,
+      vault.recoveryCode,
+      "a brand new password",
+      TEST_KDF_PARAMS,
+    );
+    expect(reset.recoveryProof).toBe(vault.setup.recoveryProof);
+
+    const updated = { ...vault.setup, ...reset };
+    expect(
+      await sameKey(vault.masterKey, await unlockWithPassword(updated, "a brand new password")),
+    ).toBe(true);
+    await expect(unlockWithPassword(updated, PASSWORD)).rejects.toBeInstanceOf(WrongPasswordError);
+    expect(
+      await sameKey(vault.masterKey, await unlockWithRecoveryCode(updated, vault.recoveryCode)),
+    ).toBe(true);
+    expect(await proveVaultPassword(updated, "a brand new password")).toBe(reset.newPasswordProof);
+  });
+
+  it("refuses a code that belongs to another vault", async () => {
+    const vault = await createVault(PASSWORD, TEST_KDF_PARAMS);
+    const other = await generateRecoveryCode();
+    await expect(
+      resetVaultPasswordWithRecoveryCode(
+        vault.setup,
+        other.code,
+        "new password!!",
+        TEST_KDF_PARAMS,
+      ),
+    ).rejects.toBeInstanceOf(InvalidRecoveryCodeError);
   });
 });

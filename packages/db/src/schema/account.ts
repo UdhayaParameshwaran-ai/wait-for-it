@@ -102,6 +102,8 @@ export const vaultKeys = account.table("vault_keys", {
   masterKeyByPassword: bytea("master_key_by_password").notNull(),
   masterKeyByRecovery: bytea("master_key_by_recovery").notNull(),
   passwordProofHash: bytea("password_proof_hash").notNull(),
+  /** Slow hash of the recovery-code proof. Null for a vault made before the proof existed. */
+  recoveryProofHash: bytea("recovery_proof_hash"),
   keyVersion: integer("key_version").notNull().default(1),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

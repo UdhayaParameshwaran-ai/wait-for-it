@@ -1,4 +1,4 @@
-import type { MailMessage } from "./mailer";
+import type { MailMessage } from "@wfi/server";
 
 export function signInLinkEmail(to: string, link: string, minutes: number): MailMessage {
   return {

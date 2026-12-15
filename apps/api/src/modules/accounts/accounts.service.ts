@@ -1,4 +1,9 @@
-import type { ChangeVaultPasswordRequest, VaultKeys, VaultSetupRequest } from "@wfi/contracts";
+import type {
+  ChangeVaultPasswordRequest,
+  ResetVaultPasswordRequest,
+  VaultKeys,
+  VaultSetupRequest,
+} from "@wfi/contracts";
 import type { Db } from "@wfi/db";
 import { ConflictError, ForbiddenError, NotFoundError, type Clock } from "@wfi/server";
 import { AuditAction, recordAudit } from "../audit/audit";
@@ -28,12 +33,29 @@ export function createAccountsService({ db, clock }: { db: Db; clock: Clock }) {
     throw new ForbiddenError("The vault password is not correct.");
   }
 
+  /** The same check for "I have my recovery code": a wrong proof is recorded and refused. */
+  async function requireRecoveryProof(auth: Authenticated, proof: string, context: RequestContext) {
+    const keys = await repo.find(db, auth.user.id);
+    if (!keys) throw new NotFoundError("Set up your vault first.");
+    if (keys.recoveryProofHash && (await proofMatches(keys.recoveryProofHash, proof))) return keys;
+    await recordAudit(db, {
+      occurredAt: clock.now(),
+      actorType: "user",
+      actorId: auth.user.id,
+      action: AuditAction.RecoveryRejected,
+      outcome: "denied",
+      requestId: context.requestId,
+    });
+    throw new ForbiddenError("That recovery code is not correct.");
+  }
+
   return {
     requireVaultPassword,
 
     async setUp(auth: Authenticated, input: VaultSetupRequest, context: RequestContext) {
       const now = clock.now();
       const passwordProofHash = await hashProof(input.passwordProof);
+      const recoveryProofHash = await hashProof(input.recoveryProof);
       await db.transaction(async (tx) => {
         const created = await repo.insert(tx, {
           userId: auth.user.id,
@@ -43,6 +65,7 @@ export function createAccountsService({ db, clock }: { db: Db; clock: Clock }) {
           masterKeyByPassword: bytes(input.masterKeyByPassword),
           masterKeyByRecovery: bytes(input.masterKeyByRecovery),
           passwordProofHash,
+          recoveryProofHash,
           keyVersion: 1,
           updatedAt: now,
         });
@@ -103,8 +126,40 @@ export function createAccountsService({ db, clock }: { db: Db; clock: Clock }) {
       });
     },
 
-    async recordRecoveryCheck(auth: Authenticated, context: RequestContext) {
-      if (!auth.user.vaultSetupAt) throw new NotFoundError("Set up your vault first.");
+    /** Forgot the vault password: the recovery code proves who is asking, and the new password is set. */
+    async resetPassword(
+      auth: Authenticated,
+      input: ResetVaultPasswordRequest,
+      context: RequestContext,
+    ) {
+      await requireRecoveryProof(auth, input.recoveryProof, context);
+      const now = clock.now();
+      const passwordProofHash = await hashProof(input.newPasswordProof);
+      await db.transaction(async (tx) => {
+        const changed = await repo.replacePasswordKey(tx, auth.user.id, input.keyVersion, {
+          kdfParams: input.kdfParams,
+          kdfSalt: bytes(input.kdfSalt),
+          masterKeyByPassword: bytes(input.masterKeyByPassword),
+          passwordProofHash,
+          updatedAt: now,
+        });
+        if (!changed)
+          throw new ConflictError(
+            "Your vault keys changed on another device. Reload and try again.",
+          );
+        await recordAudit(tx, {
+          occurredAt: now,
+          actorType: "user",
+          actorId: auth.user.id,
+          action: AuditAction.PasswordReset,
+          outcome: "success",
+          requestId: context.requestId,
+        });
+      });
+    },
+
+    async recordRecoveryCheck(auth: Authenticated, proof: string, context: RequestContext) {
+      await requireRecoveryProof(auth, proof, context);
       const now = clock.now();
       await db.transaction(async (tx) => {
         await repo.markRecoveryChecked(tx, auth.user.id, now);

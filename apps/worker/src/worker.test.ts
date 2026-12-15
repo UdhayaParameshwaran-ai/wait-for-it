@@ -24,8 +24,9 @@ describe("worker", () => {
       databaseUrl: test.urls.worker,
       db: database.db,
       clock: systemClock,
-      config: { sessionIdleDays: 7 },
+      config: { sessionIdleDays: 7, appOrigin: "http://localhost:5173" },
       storage: memoryObjectStore(),
+      mailer: { send: async () => {} },
       logger: createLogger({ level: "info", name: "worker-test" }, stream),
       pollingIntervalSeconds: 0.5,
     });

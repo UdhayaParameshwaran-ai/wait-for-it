@@ -1,4 +1,4 @@
-import { createDatabase, createLogger, s3ObjectStore, systemClock } from "@wfi/server";
+import { createDatabase, createLogger, s3ObjectStore, smtpMailer, systemClock } from "@wfi/server";
 import { readConfig } from "./config";
 import { createWorker } from "./worker";
 
@@ -8,13 +8,15 @@ const database = createDatabase({
   url: config.databaseUrl,
   onError: (error) => logger.warn({ err: error }, "database connection lost"),
 });
+const mailer = smtpMailer({ url: config.smtpUrl, from: config.mailFrom });
 const worker = createWorker({
   databaseUrl: config.databaseUrl,
   db: database.db,
   clock: systemClock,
   logger,
-  config: { sessionIdleDays: config.sessionIdleDays },
+  config: { sessionIdleDays: config.sessionIdleDays, appOrigin: config.appOrigin },
   storage: s3ObjectStore(config.storage),
+  mailer,
 });
 
 process.on("unhandledRejection", (reason) => {
@@ -34,6 +36,7 @@ async function shutdown(signal: string) {
   try {
     await worker.stop();
     await database.close();
+    mailer.close();
     process.exit(0);
   } catch (error) {
     logger.error({ err: error }, "shutdown failed");

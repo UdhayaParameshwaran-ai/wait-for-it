@@ -1,10 +1,15 @@
-import { createDatabase, createLogger, fixedClock, memoryObjectStore } from "@wfi/server";
+import {
+  createDatabase,
+  createLogger,
+  fixedClock,
+  memoryObjectStore,
+  type MailMessage,
+} from "@wfi/server";
 import { randomBytes, randomUUID } from "node:crypto";
 import { Writable } from "node:stream";
 import pg from "pg";
 import { inject } from "vitest";
 import { buildApp, type AppConfig, type AppDeps } from "../app";
-import type { MailMessage } from "../modules/notifications/mailer";
 
 export const WEB_ORIGIN = "http://localhost:5173";
 export const SESSION_COOKIE = "__Host-session";
@@ -141,7 +146,7 @@ export function requestAs(ctx: TestContext, cookie: string | undefined) {
 export const b64 = (bytes: number) => randomBytes(bytes).toString("base64");
 
 /** A valid vault setup request; the wrapped keys are random bytes, which the server never opens. */
-export function vaultSetupBody(proof = b64(32)) {
+export function vaultSetupBody(proof = b64(32), recoveryProof = b64(32)) {
   return {
     kdfAlgorithm: "argon2id",
     kdfParams: { memoryKib: 65_536, iterations: 3, parallelism: 1 },
@@ -149,6 +154,7 @@ export function vaultSetupBody(proof = b64(32)) {
     masterKeyByPassword: b64(60),
     masterKeyByRecovery: b64(60),
     passwordProof: proof,
+    recoveryProof,
   };
 }
 
@@ -160,5 +166,5 @@ export async function signInWithVault(ctx: TestContext) {
   const body = vaultSetupBody(proof);
   const res = await send("POST", "/v1/vault/setup", body);
   if (res.statusCode !== 201) throw new Error(`setup failed: ${res.statusCode} ${res.body}`);
-  return { ...user, send, proof, body };
+  return { ...user, send, proof, recoveryProof: body.recoveryProof, body };
 }

@@ -15,6 +15,9 @@ describe("readConfig", () => {
       databaseUrl: "postgres://w:p@localhost:5432/waitforit",
       logLevel: "info",
       sessionIdleDays: 7,
+      appOrigin: "http://localhost:5173",
+      smtpUrl: "smtp://localhost:1025",
+      mailFrom: "Wait For It <no-reply@localhost>",
       storage: {
         endpoint: "http://127.0.0.1:9000",
         region: "us-east-1",

@@ -5,7 +5,9 @@ import {
   vaultItemDetailSchema,
   vaultItemListSchema,
   vaultKeysSchema,
+  type ChangeVaultPasswordRequest,
   type CommitItemRequest,
+  type ResetVaultPasswordRequest,
   type VaultSetupRequest,
 } from "@wfi/contracts";
 import { z } from "zod";
@@ -15,6 +17,19 @@ export const fetchVaultKeys = () => apiRequest("/v1/vault/keys", { schema: vault
 
 export const setUpVault = (setup: VaultSetupRequest) =>
   apiRequest("/v1/vault/setup", { method: "POST", body: setup, schema: z.unknown() });
+
+export const changeVaultPassword = (body: ChangeVaultPasswordRequest) =>
+  apiRequest("/v1/vault/password", { method: "PUT", body, schema: z.unknown() });
+
+export const resetVaultPassword = (body: ResetVaultPasswordRequest) =>
+  apiRequest("/v1/vault/password/reset", { method: "POST", body, schema: z.unknown() });
+
+export const checkRecoveryCode = (recoveryProof: string) =>
+  apiRequest("/v1/vault/recovery-check", {
+    method: "POST",
+    body: { recoveryProof },
+    schema: z.unknown(),
+  });
 
 export const fetchLockOptions = () =>
   apiRequest("/v1/vault/lock-options", { schema: lockOptionsSchema });

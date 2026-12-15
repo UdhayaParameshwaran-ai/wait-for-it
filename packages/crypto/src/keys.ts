@@ -21,6 +21,11 @@ async function recoveryWrapKey(secret: Uint8Array) {
   return key;
 }
 
+/** The proof the server checks for the recovery code. It cannot be turned into the key that wraps M. */
+async function recoveryProof(secret: Uint8Array) {
+  return toBase64(await subkey(secret, "recovery-code/proof"));
+}
+
 /** Opens a wrapped M and returns it as a non-extractable key; the raw bytes are wiped. */
 async function unwrapMaster(wrapKey: CryptoKey, wrapped: string, kind: BlobKind) {
   const raw = await open(wrapKey, fromBase64(wrapped), kind);
@@ -45,6 +50,7 @@ export async function createVault(password: string, params: KdfParams = DEFAULT_
       master,
       BlobKind.MasterKeyByRecovery,
     );
+    const proofOfCode = await recoveryProof(recovery.secret);
     return {
       masterKey: await importAesKey(master),
       recoveryCode: recovery.code,
@@ -55,6 +61,7 @@ export async function createVault(password: string, params: KdfParams = DEFAULT_
         masterKeyByPassword: toBase64(byPassword),
         masterKeyByRecovery: toBase64(byRecovery),
         passwordProof: toBase64(proof),
+        recoveryProof: proofOfCode,
       },
     };
   } finally {
@@ -147,5 +154,53 @@ export async function changeVaultPassword(
     };
   } finally {
     wipe(master);
+  }
+}
+
+/** What the server checks when the person says they still have their recovery code. */
+export async function proveRecoveryCode(code: string): Promise<string> {
+  const secret = await parseRecoveryCode(code);
+  try {
+    return await recoveryProof(secret);
+  } finally {
+    wipe(secret);
+  }
+}
+
+/**
+ * For a forgotten vault password: the recovery code opens M, which is wrapped again under
+ * a new password. Items are untouched, and the recovery code keeps working.
+ */
+export async function resetVaultPasswordWithRecoveryCode(
+  keys: WrappedVaultKeys,
+  code: string,
+  newPassword: string,
+  params: KdfParams = DEFAULT_KDF_PARAMS,
+) {
+  const secret = await parseRecoveryCode(code);
+  let master: Uint8Array;
+  try {
+    master = await open(
+      await recoveryWrapKey(secret),
+      fromBase64(keys.masterKeyByRecovery),
+      BlobKind.MasterKeyByRecovery,
+    );
+  } catch (error) {
+    if (error instanceof CryptoError)
+      throw new InvalidRecoveryCodeError("That recovery code does not open this vault.");
+    throw error;
+  }
+  try {
+    const salt = randomBytes(16);
+    const next = await deriveVaultPasswordKeys(newPassword, salt, params);
+    return {
+      recoveryProof: await recoveryProof(secret),
+      kdfParams: params,
+      kdfSalt: toBase64(salt),
+      masterKeyByPassword: toBase64(await seal(next.wrapKey, master, BlobKind.MasterKeyByPassword)),
+      newPasswordProof: toBase64(next.proof),
+    };
+  } finally {
+    wipe(master, secret);
   }
 }

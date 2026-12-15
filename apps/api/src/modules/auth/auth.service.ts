@@ -1,8 +1,8 @@
 import type { Me, SessionInfo } from "@wfi/contracts";
 import type { Db } from "@wfi/db";
-import { newId, UnauthenticatedError, type Clock, type Logger } from "@wfi/server";
+import { newId, UnauthenticatedError, type Clock, type Logger, type Mailer } from "@wfi/server";
 import { AuditAction, recordAudit } from "../audit/audit";
-import type { Mailer } from "../notifications/mailer";
+
 import { signInLinkEmail } from "../notifications/templates";
 import { authRepository as repo, type SessionRow, type UserRow } from "./auth.repository";
 import { describeDevice } from "./device-label";

@@ -1,8 +1,7 @@
-import { createDatabase, createLogger, s3ObjectStore, systemClock } from "@wfi/server";
+import { createDatabase, createLogger, s3ObjectStore, smtpMailer, systemClock } from "@wfi/server";
 import { buildApp } from "./app";
 import { readConfig } from "./config";
 import { openidGoogle } from "./modules/auth/google";
-import { smtpMailer } from "./modules/notifications/mailer";
 
 const config = readConfig();
 const logger = createLogger({ level: config.logLevel, name: "api" });

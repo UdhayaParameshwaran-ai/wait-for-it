@@ -31,6 +31,8 @@ export const vaultSetupRequestSchema = z.strictObject({
   masterKeyByPassword: wrappedKey,
   masterKeyByRecovery: wrappedKey,
   passwordProof,
+  /** Derived in the browser from the recovery code; lets the server check "I still have it". */
+  recoveryProof: passwordProof,
 });
 export type VaultSetupRequest = z.infer<typeof vaultSetupRequestSchema>;
 
@@ -54,3 +56,16 @@ export const changeVaultPasswordRequestSchema = z.strictObject({
   newPasswordProof: passwordProof,
 });
 export type ChangeVaultPasswordRequest = z.infer<typeof changeVaultPasswordRequestSchema>;
+
+/** Forgot the vault password: the recovery code proves who is asking, and a new password is set. */
+export const resetVaultPasswordRequestSchema = z.strictObject({
+  recoveryProof: passwordProof,
+  keyVersion: z.int().min(1),
+  kdfParams: kdfParamsSchema,
+  kdfSalt: base64Bytes(16, 64),
+  masterKeyByPassword: wrappedKey,
+  newPasswordProof: passwordProof,
+});
+export type ResetVaultPasswordRequest = z.infer<typeof resetVaultPasswordRequestSchema>;
+
+export const recoveryCheckRequestSchema = z.strictObject({ recoveryProof: passwordProof });

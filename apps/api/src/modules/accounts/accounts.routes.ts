@@ -1,5 +1,7 @@
 import {
   changeVaultPasswordRequestSchema,
+  recoveryCheckRequestSchema,
+  resetVaultPasswordRequestSchema,
   vaultKeysSchema,
   vaultSetupRequestSchema,
 } from "@wfi/contracts";
@@ -38,8 +40,25 @@ export const accountsRoutes =
       },
     );
 
-    app.post("/v1/vault/recovery-check", async (request, reply) => {
-      await service.recordRecoveryCheck(authOf(request), contextOf(request));
-      return reply.code(204).send();
-    });
+    app.post(
+      "/v1/vault/password/reset",
+      { config: passwordLimit, schema: { body: resetVaultPasswordRequestSchema } },
+      async (request, reply) => {
+        await service.resetPassword(authOf(request), request.body, contextOf(request));
+        return reply.code(204).send();
+      },
+    );
+
+    app.post(
+      "/v1/vault/recovery-check",
+      { config: passwordLimit, schema: { body: recoveryCheckRequestSchema } },
+      async (request, reply) => {
+        await service.recordRecoveryCheck(
+          authOf(request),
+          request.body.recoveryProof,
+          contextOf(request),
+        );
+        return reply.code(204).send();
+      },
+    );
   };

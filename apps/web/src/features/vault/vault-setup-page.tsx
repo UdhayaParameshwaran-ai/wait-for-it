@@ -7,12 +7,11 @@ import { setUpVault } from "../../shared/api/vault";
 import { cryptoWorker } from "../../shared/crypto/crypto-worker";
 import { useVault } from "../../shared/crypto/vault-context";
 import { meQueryKey, useMe } from "../../shared/hooks/use-me";
+import { checkNewPassword, MIN_VAULT_PASSWORD_LENGTH } from "../../shared/lib/vault-password";
 import { Alert } from "../../shared/ui/alert";
 import { Button } from "../../shared/ui/button";
 import { Page } from "../../shared/ui/page";
 import { TextField } from "../../shared/ui/text-field";
-
-const MIN_LENGTH = 12;
 
 /**
  * Two steps: choose a vault password, then save the recovery code. Nothing is sent to
@@ -43,9 +42,8 @@ function ChoosePassword({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (password.length < MIN_LENGTH)
-      return setError(`Use at least ${MIN_LENGTH} characters. A few unrelated words work well.`);
-    if (password !== repeat) return setError("The two passwords don't match.");
+    const problem = checkNewPassword(password, repeat);
+    if (problem) return setError(problem);
     setError(null);
     setBusy(true);
     try {
@@ -71,7 +69,7 @@ function ChoosePassword({
         autoComplete="new-password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
-        hint={`At least ${MIN_LENGTH} characters.`}
+        hint={`At least ${MIN_VAULT_PASSWORD_LENGTH} characters.`}
       />
       <TextField
         id="vault-password-repeat"

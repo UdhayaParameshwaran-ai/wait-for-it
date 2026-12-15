@@ -1,14 +1,15 @@
 import type { Db } from "@wfi/db";
-import type { Clock, Logger, ObjectStore } from "@wfi/server";
+import type { Clock, Logger, Mailer, ObjectStore } from "@wfi/server";
 import type { Job } from "pg-boss";
 
-export type WorkerSettings = { sessionIdleDays: number };
+export type WorkerSettings = { sessionIdleDays: number; appOrigin: string };
 
 export type JobContext = {
   logger: Logger;
   db: Db;
   clock: Clock;
   storage: ObjectStore;
+  mailer: Mailer;
   config: WorkerSettings;
 };
 

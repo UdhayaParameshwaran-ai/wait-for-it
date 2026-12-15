@@ -5,6 +5,7 @@
  */
 import type { CommitItemRequest, VaultItemDetail } from "@wfi/contracts";
 import {
+  changeVaultPassword,
   createExport,
   createVault,
   decodePayload,
@@ -17,6 +18,8 @@ import {
   lockItem,
   openItem,
   openItemMeta,
+  proveRecoveryCode,
+  resetVaultPasswordWithRecoveryCode,
   sealedSize,
   sealItemMeta,
   sha256,
@@ -84,6 +87,42 @@ const api = {
   forget() {
     masterKey = null;
     pendingKey = null;
+  },
+
+  /** The request body for changing the password. Wrong current password becomes a message, not an error. */
+  async changePassword(keys: WrappedVaultKeys, current: string, next: string) {
+    try {
+      return { ok: true as const, body: await changeVaultPassword(keys, current, next) };
+    } catch (error) {
+      if (error instanceof WrongPasswordError)
+        return { ok: false as const, message: error.message };
+      throw error;
+    }
+  },
+
+  /** The request body for setting a new password with the recovery code. */
+  async resetPassword(keys: WrappedVaultKeys, code: string, next: string) {
+    try {
+      return {
+        ok: true as const,
+        body: await resetVaultPasswordWithRecoveryCode(keys, code, next),
+      };
+    } catch (error) {
+      if (error instanceof InvalidRecoveryCodeError)
+        return { ok: false as const, message: error.message };
+      throw error;
+    }
+  },
+
+  /** What the server checks for "I still have my recovery code". */
+  async recoveryProof(code: string) {
+    try {
+      return { ok: true as const, proof: await proveRecoveryCode(code) };
+    } catch (error) {
+      if (error instanceof InvalidRecoveryCodeError)
+        return { ok: false as const, message: error.message };
+      throw error;
+    }
   },
 
   generatePassword: () => generatePassword({ length: 24 }),
