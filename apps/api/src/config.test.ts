@@ -91,6 +91,16 @@ describe("readConfig", () => {
     expect(() => readConfig(withoutStorage)).toThrow(/STORAGE_ENDPOINT/);
   });
 
+  it("trusts no proxy unless told to, and accepts only addresses and ranges", () => {
+    expect(readConfig(base).trustedProxies).toEqual([]);
+    expect(
+      readConfig({ ...base, TRUSTED_PROXIES: "10.0.0.0/8, 192.0.2.1,uniquelocal,fd00::/8" })
+        .trustedProxies,
+    ).toEqual(["10.0.0.0/8", "192.0.2.1", "uniquelocal", "fd00::/8"]);
+    for (const bad of ["true", "*", "10.0.0.0/99", "proxy.example"])
+      expect(() => readConfig({ ...base, TRUSTED_PROXIES: bad })).toThrow(/TRUSTED_PROXIES/);
+  });
+
   it("requires the app origin in production", () => {
     expect(() => readConfig({ ...base, NODE_ENV: "production" })).toThrow(/APP_ORIGIN/);
   });

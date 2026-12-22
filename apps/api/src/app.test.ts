@@ -170,6 +170,31 @@ describe("security", () => {
     expect(res.json()).toMatchObject({ code: ErrorCode.RateLimited });
   });
 
+  it("counts each visitor by the address our own proxy reports", async () => {
+    app = testApp({ config: { rateLimitPerMinute: 1, trustedProxies: ["10.0.0.0/8"] } });
+    const from = (forwarded: string, remoteAddress = "10.0.0.5") =>
+      limitedStatus({ remoteAddress, headers: { "x-forwarded-for": forwarded } });
+    expect(await from("203.0.113.1")).toBe(200);
+    expect(await from("203.0.113.2")).toBe(200);
+    expect(await from("203.0.113.1")).toBe(429);
+    // A made-up address in front of the real one changes nothing.
+    expect(await from("198.51.100.7, 203.0.113.1")).toBe(429);
+  });
+
+  it("ignores a forwarded address from anyone who is not our proxy", async () => {
+    app = testApp({ config: { rateLimitPerMinute: 1, trustedProxies: ["10.0.0.0/8"] } });
+    const direct = (forwarded: string) =>
+      limitedStatus({ remoteAddress: "203.0.113.9", headers: { "x-forwarded-for": forwarded } });
+    expect(await direct("198.51.100.1")).toBe(200);
+    expect(await direct("198.51.100.2")).toBe(429);
+    await app.close();
+
+    // With no proxy configured, nobody is believed.
+    app = testApp({ config: { rateLimitPerMinute: 1 } });
+    expect(await direct("198.51.100.1")).toBe(200);
+    expect(await direct("198.51.100.2")).toBe(429);
+  });
+
   it("never rate-limits health checks", async () => {
     app = testApp({ config: { rateLimitPerMinute: 1 } });
     await app.inject({ method: "GET", url: "/health/live" });
@@ -177,3 +202,12 @@ describe("security", () => {
     expect(res.statusCode).toBe(200);
   });
 });
+
+/** Calls a small rate-limited route as if from the given address. */
+async function limitedStatus(options: { remoteAddress: string; headers: Record<string, string> }) {
+  if (!app.hasRoute({ method: "GET", url: "/limited" }))
+    app.register(async (scoped) => {
+      scoped.get("/limited", async () => ({ ok: true }));
+    });
+  return (await app.inject({ method: "GET", url: "/limited", ...options })).statusCode;
+}

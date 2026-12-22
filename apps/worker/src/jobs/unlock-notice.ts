@@ -1,8 +1,13 @@
 import { locks, users, vaultItems } from "@wfi/db";
 import { and, eq, isNull, lte } from "drizzle-orm";
+import { raiseAlert, resolveAlert } from "../alerts";
 import type { JobDefinition } from "./types";
 
 export const UNLOCK_SUBJECT = "Something you locked is ready to open";
+
+/** Failing for this long is no longer a hiccup. */
+const ALERT_AFTER = 30 * 60 * 1000;
+const ALERT_KEY = "unlock_email_failing";
 
 function unlockEmail(to: string, appOrigin: string) {
   return {
@@ -20,15 +25,17 @@ function unlockEmail(to: string, appOrigin: string) {
 
 /**
  * Tells people their item has unlocked, once. The item is claimed first, so two runs cannot
- * both send it; if sending fails the claim is released and the next minute tries again.
+ * both send it; if sending fails the claim is released and the next minute tries again. An
+ * email still failing half an hour after the date raises an alert.
  */
 export const unlockNotice: JobDefinition = {
   name: "unlock-notice",
   cron: "* * * * *",
-  async run(_jobs, { db, clock, logger, mailer, config }) {
+  async run(_jobs, ctx) {
+    const { db, clock, logger, mailer, config } = ctx;
     const now = clock.now();
     const due = await db
-      .select({ id: vaultItems.id, email: users.email })
+      .select({ id: vaultItems.id, email: users.email, unlockAt: locks.unlockAt })
       .from(vaultItems)
       .innerJoin(locks, eq(locks.id, vaultItems.lockId))
       .innerJoin(users, eq(users.id, vaultItems.userId))
@@ -42,6 +49,8 @@ export const unlockNotice: JobDefinition = {
       .limit(100);
 
     let sent = 0;
+    let failed = 0;
+    let late = 0;
     for (const item of due) {
       const claimed = await db
         .update(vaultItems)
@@ -53,6 +62,8 @@ export const unlockNotice: JobDefinition = {
         await mailer.send(unlockEmail(item.email, config.appOrigin));
         sent++;
       } catch (error) {
+        failed++;
+        if (now.getTime() - item.unlockAt.getTime() >= ALERT_AFTER) late++;
         logger.warn({ err: error, itemId: item.id }, "unlock notice not sent; will retry");
         await db
           .update(vaultItems)
@@ -61,5 +72,15 @@ export const unlockNotice: JobDefinition = {
       }
     }
     if (due.length > 0) logger.info({ due: due.length, sent }, "unlock notices");
+    if (late > 0) {
+      await raiseAlert(
+        ctx,
+        ALERT_KEY,
+        "Emails about opened items are failing",
+        `${late} could not be sent for at least 30 minutes. They are retried every minute. Check SMTP_URL and the email provider.`,
+      );
+    } else if (failed === 0) {
+      await resolveAlert(ctx, ALERT_KEY, "emails about opened items are going out again");
+    }
   },
 };

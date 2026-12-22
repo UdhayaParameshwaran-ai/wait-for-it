@@ -34,6 +34,8 @@ export type AppConfig = {
   appOrigin: string;
   corsOrigins: string[];
   rateLimitPerMinute: number;
+  /** Proxies whose X-Forwarded-For is believed. Empty: the direct address is the visitor. */
+  trustedProxies: string[];
   signInLinkMinutes: number;
   sessionMaxAgeDays: number;
   sessionIdleDays: number;
@@ -87,6 +89,7 @@ export function buildApp(deps: AppDeps) {
     requestIdLogLabel: "requestId",
     disableRequestLogging: true,
     bodyLimit: 256 * 1024,
+    trustProxy: deps.config.trustedProxies.length > 0 ? deps.config.trustedProxies : false,
   }).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);

@@ -18,6 +18,7 @@ export const testConfig: AppConfig = {
   isProduction: false,
   corsOrigins: [],
   rateLimitPerMinute: 1000,
+  trustedProxies: [],
   appOrigin: WEB_ORIGIN,
   sessionMaxAgeDays: 30,
   sessionIdleDays: 7,

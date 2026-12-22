@@ -38,6 +38,7 @@
 <p>Alerts are emailed to <code>OPS_EMAIL</code> (and are always in the worker log). Each problem alerts <strong>once</strong>, and a second email says when it is over. Alerts never contain personal data.</p>
 <table>
 <tr><th>Alert</th><th>Meaning</th><th>What to do</th></tr>
+<tr><td>Emails about opened items are failing</td><td>An "item is ready to open" email could not be sent for 30 minutes after its date.</td><td>Check <code>SMTP_URL</code> and the email provider. Emails are retried every minute. If all email is down, this alert cannot reach you either: it is in the worker log, and you get "Resolved" when email works again.</td></tr>
 <tr><td>drand has been unreachable</td><td>No healthy drand check for 15 minutes (<code>DRAND_DOWN_MINUTES</code>), or the newest round is more than 20 rounds (one minute) behind the clock.</td><td>Check <code>https://api.drand.sh/&lt;chain&gt;/public/latest</code> from a browser. If all relays are down, items that reach their date cannot open until it is back. Nothing is lost: locks wait. If it lasts more than a day, see section 4.</td></tr>
 <tr><td>The &lt;name&gt; job is failing</td><td>A background job threw an error. The queue retries it.</td><td>Read the worker log for the job name. Common causes: database down, mail server down, storage down. The alert clears itself on the next success.</td></tr>
 <tr><td>An emergency request is waiting</td><td>A request has waited 12 hours (<code>EMERGENCY_ALERT_HOURS</code>) of the one-day promise.</td><td>Open <code>/review</code>, read it, answer or ask a question. Reviewers are emailed too.</td></tr>
@@ -55,6 +56,8 @@
 <h2>3. Settings that matter</h2>
 <table>
 <tr><th>Setting</th><th>Where</th><th>Default</th></tr>
+<tr><td><code>TRUSTED_PROXIES</code></td><td>api</td><td>none. Behind a proxy, set its address or range, or every visitor shares one rate limit. Never list addresses you do not control</td></tr>
+<tr><td><code>STORAGE_ORIGIN</code></td><td>web server</td><td>none. The address browsers upload to and download from; the security policy blocks any other</td></tr>
 <tr><td><code>REVIEWER_EMAILS</code></td><td>api, worker</td><td>none</td></tr>
 <tr><td><code>OPS_EMAIL</code></td><td>worker</td><td>none (log only)</td></tr>
 <tr><td><code>EMERGENCY_WAIT_HOURS</code> / <code>EMERGENCY_ANSWER_HOURS</code></td><td>api</td><td>72 / 24</td></tr>
@@ -63,6 +66,8 @@
 <tr><td><code>DRAND_RELEASE_HOURS</code></td><td>worker</td><td>24</td></tr>
 <tr><td><code>DELETION_WAIT_DAYS</code>, <code>NOTE_OPENED_DAYS</code>, <code>NOTE_UNOPENED_DAYS</code></td><td>api, worker</td><td>7, 1, 30</td></tr>
 </table>
+
+<p>The public Privacy and "How locks work" pages repeat some of these periods. When you change one, also change <code>apps/web/src/features/info/policy-facts.ts</code>.</p>
 
 <h2>4. If drand is gone for good</h2>
 <p>Locks depend on the public drand network. If it stays down, the worker releases each time key from our spare copy, so items and notes still open:</p>

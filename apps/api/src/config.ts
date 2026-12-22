@@ -22,6 +22,15 @@ const originList = z
   )
   .pipe(z.array(z.url()));
 
+/** Addresses, ranges, or a named range. Never "everyone": then anybody could fake their address. */
+const proxyAddress = z.union([
+  z.enum(["loopback", "linklocal", "uniquelocal"]),
+  z.ipv4(),
+  z.ipv6(),
+  z.cidrv4(),
+  z.cidrv6(),
+]);
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
@@ -30,6 +39,17 @@ const schema = z.object({
   DATABASE_URL: z.url(),
   APP_ORIGIN: z.url().optional(),
   CORS_ORIGINS: originList,
+  /** Our own proxies. Only they are believed about a visitor's address, which limits count by. */
+  TRUSTED_PROXIES: z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(proxyAddress)),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(300),
   SMTP_URL: z.url().default("smtp://localhost:1025"),
   MAIL_FROM: z.string().min(3).default("Wait For It <no-reply@localhost>"),
@@ -116,6 +136,7 @@ export function readConfig(source?: Record<string, string | undefined>) {
     databaseUrl: env.DATABASE_URL,
     appOrigin: env.APP_ORIGIN ?? "http://localhost:5173",
     corsOrigins: env.CORS_ORIGINS,
+    trustedProxies: env.TRUSTED_PROXIES,
     rateLimitPerMinute: env.RATE_LIMIT_PER_MINUTE,
     smtpUrl: env.SMTP_URL,
     mailFrom: env.MAIL_FROM,

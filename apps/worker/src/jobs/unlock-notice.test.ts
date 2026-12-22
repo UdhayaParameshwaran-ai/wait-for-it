@@ -58,7 +58,10 @@ const notified = async (itemId: string) =>
   (await admin.query("select unlock_notified_at from vault.items where id = $1", [itemId])).rows[0]
     .unlock_notified_at as Date | null;
 
-async function run(send: (m: MailMessage) => Promise<void>) {
+async function run(
+  send: (m: MailMessage) => Promise<void>,
+  opts: { clockAt?: Date; opsEmail?: string } = {},
+) {
   const database = createDatabase({ url: urls.worker });
   const logger = createLogger(
     { level: "info", name: "test" },
@@ -68,7 +71,7 @@ async function run(send: (m: MailMessage) => Promise<void>) {
     await unlockNotice.run([], {
       db: database.db,
       logger,
-      clock: fixedClock(now),
+      clock: fixedClock(opts.clockAt ?? now),
       storage: memoryObjectStore(),
       mailer: { send },
       config: {
@@ -76,7 +79,7 @@ async function run(send: (m: MailMessage) => Promise<void>) {
         appOrigin: "https://app.example",
         noteOpenedDays: 1,
         noteUnopenedDays: 30,
-        opsEmail: null,
+        opsEmail: opts.opsEmail ?? null,
         reviewerEmails: [],
         drandDownMinutes: 15,
         drandMaxLagRounds: 20,
@@ -137,6 +140,31 @@ describe("unlock notice job", () => {
     await run(async (m) => void sent.push(m));
     expect(sent.filter((m) => m.to === user.email)).toHaveLength(1);
     expect(await notified(item)).toEqual(now);
+  });
+
+  it("alerts once when an email has been failing for half an hour, and says when it is over", async () => {
+    await run(async () => {}); // clears what earlier tests left waiting
+    const user = await addUser();
+    await addItem(user.id, at(0));
+    const OPS = "ops@example.com";
+    const toOps: MailMessage[] = [];
+    const broken = async (m: MailMessage) => {
+      if (m.to === OPS) return void toOps.push(m);
+      throw new Error("mail server down");
+    };
+    const minutes = (n: number) => ({ clockAt: at(n * 60_000), opsEmail: OPS });
+
+    await run(broken, minutes(29));
+    expect(toOps).toHaveLength(0);
+    await run(broken, minutes(30));
+    await run(broken, minutes(31));
+    expect(toOps).toHaveLength(1);
+    expect(toOps[0]!.text).not.toContain(user.email);
+
+    const sent: MailMessage[] = [];
+    await run(async (m) => void sent.push(m), minutes(32));
+    expect(sent.map((m) => m.to).sort()).toEqual([OPS, user.email].sort());
+    expect(sent.find((m) => m.to === OPS)!.subject).toContain("Resolved");
   });
 
   it("runs every minute", () => {

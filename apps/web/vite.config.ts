@@ -2,39 +2,12 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { baseHeaders, contentSecurityPolicy } from "./security-headers";
 
 const API = "http://127.0.0.1:3000";
 // Encrypted files go straight between the browser and object storage (MinIO locally).
 const STORAGE_ORIGIN = process.env["WFI_STORAGE_ORIGIN"] ?? "http://127.0.0.1:9000";
-// Public drand relays: keep in step with src/shared/crypto/drand.ts.
-const DRAND_RELAYS = [
-  "https://api.drand.sh",
-  "https://drand.cloudflare.com",
-  "https://api2.drand.sh",
-  "https://api3.drand.sh",
-];
-
-const baseHeaders = {
-  "Referrer-Policy": "no-referrer",
-  "X-Content-Type-Options": "nosniff",
-  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
-};
-
-// The strict policy production uses. Hosting must send the same header, with its own storage origin.
-const strictCsp = [
-  "default-src 'self'",
-  // hash-wasm runs Argon2id as WebAssembly, which needs wasm-unsafe-eval (not unsafe-eval).
-  "script-src 'self' 'wasm-unsafe-eval'",
-  "style-src 'self'",
-  "img-src 'self' data:",
-  "font-src 'self'",
-  `connect-src 'self' ${STORAGE_ORIGIN} ${DRAND_RELAYS.join(" ")}`,
-  "worker-src 'self'",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join("; ");
+const strictCsp = contentSecurityPolicy(STORAGE_ORIGIN);
 
 // The dev server injects an inline script and styles and uses a WebSocket for reloads.
 const devCsp = strictCsp
