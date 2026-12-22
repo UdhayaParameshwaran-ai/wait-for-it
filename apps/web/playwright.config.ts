@@ -12,8 +12,12 @@ const escrow = generateKeyPairSync("rsa", {
   privateKeyEncoding: { type: "pkcs8", format: "der" },
 });
 const ESCROW_KEY_ID = "e2e-1";
-/** Who may answer emergency requests in tests. */
-export const E2E_REVIEWER = "e2e-reviewer@example.com";
+/**
+ * Who may answer emergency requests in tests. New for each run, or a few runs in a row would hit
+ * the limit on sign-in emails per address. Test processes read this file too, and inherit the id.
+ */
+const runId = (process.env["E2E_RUN_ID"] ??= Date.now().toString(36));
+export const E2E_REVIEWER = `e2e-reviewer-${runId}@example.com`;
 
 /**
  * End-to-end tests run against the real stack. Before running:

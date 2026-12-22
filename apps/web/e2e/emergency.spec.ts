@@ -30,17 +30,19 @@ test("an emergency request is reviewed, approved, released after the wait, and t
   const reviewer = await reviewerContext.newPage();
   await signIn(reviewer, E2E_REVIEWER);
   await reviewer.getByRole("link", { name: "Emergency requests" }).click();
+  // Oldest first, so ours is the last one, whatever an earlier run left behind.
   await reviewer
     .getByRole("link", { name: /medical/ })
-    .first()
+    .last()
     .click();
   await expect(reviewer.getByText("Hospital needs the account details.")).toBeVisible();
   await expect(reviewer.getByText("Bank login")).toHaveCount(0);
   await reviewer.getByRole("button", { name: "Approve" }).click();
   await expect(reviewer.getByRole("heading", { name: "Emergency requests" })).toBeVisible();
 
-  // The owner's page notices, then the worker releases after the short wait.
-  await expect(page.getByText("Approved.")).toBeVisible({ timeout: 40_000 });
+  // The owner's page notices, then the worker releases after the short wait. The page looks every
+  // 15 seconds and the wait here is shorter, so it may go straight from waiting to released.
+  await expect(page.getByText(/^(Approved\.|Released:)/).first()).toBeVisible({ timeout: 40_000 });
   await expect(page.getByText("Released: you can open this item now.")).toBeVisible({
     timeout: 150_000,
   });

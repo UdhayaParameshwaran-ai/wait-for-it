@@ -3,6 +3,7 @@ import { AccountPage } from "../features/account/account-page";
 import { CheckEmailPage } from "../features/auth/check-email-page";
 import { LinkPage } from "../features/auth/link-page";
 import { SignInPage } from "../features/auth/sign-in-page";
+import { infoRoutes } from "../features/info/info-routes";
 import { HomePage } from "../features/home/home-page";
 import { CreateNotePage } from "../features/notes/create-note-page";
 import { DeleteNotePage } from "../features/notes/delete-note-page";
@@ -22,6 +23,7 @@ export const router = createBrowserRouter([
     errorElement: <RouteError />,
     children: [
       { index: true, element: <HomePage /> },
+      ...infoRoutes,
       { path: "sign-in", element: <SignInPage /> },
       { path: "sign-in/check-email", element: <CheckEmailPage /> },
       { path: "auth/link", element: <LinkPage /> },
