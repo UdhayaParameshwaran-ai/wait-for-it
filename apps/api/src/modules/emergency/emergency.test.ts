@@ -380,6 +380,8 @@ describe("GET /v1/vault/items/:id/time-share", () => {
     const res = await u.send("GET", `/v1/vault/items/${u.item.id}/time-share`);
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ timeShare: t.toString("base64") });
+    const detail = (await u.send("GET", `/v1/vault/items/${u.item.id}`)).json();
+    expect(detail.timeShare.released).toBe(true);
 
     const audit = await superuserQuery(
       "select action from audit.events where target_id = $1 and action = 'vault.time_share_read'",

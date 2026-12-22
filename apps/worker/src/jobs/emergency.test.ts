@@ -76,6 +76,7 @@ async function run(job: JobDefinition, escrowKeys: typeof keys | null = keys) {
         reviewerEmails: [],
         drandDownMinutes: 15,
         drandMaxLagRounds: 20,
+        drandReleaseHours: 24,
         emergencyAlertHours: 12,
       },
       ...(escrowKeys ? { escrowKeys } : {}),

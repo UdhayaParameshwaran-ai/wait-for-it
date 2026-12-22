@@ -227,7 +227,7 @@ describe("reading items", () => {
     const { send, userId } = await signInWithVault(ctx);
     const id = await lockedItem(send);
     const detail = (await send("GET", `/v1/vault/items/${id}`)).json();
-    expect(detail.timeShare).toMatchObject({ scheme: "drand-quicknet" });
+    expect(detail.timeShare).toMatchObject({ scheme: "drand-quicknet", released: false });
     expect(detail.userShareWrapped).toBeTruthy();
 
     const link = await send("GET", `/v1/vault/items/${id}/content`);

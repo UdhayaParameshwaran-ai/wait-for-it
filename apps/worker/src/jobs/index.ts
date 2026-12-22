@@ -6,6 +6,7 @@ import { heartbeat } from "./heartbeat";
 import { processDeletions } from "./process-deletions";
 import { purgeEmergencyReasons } from "./purge-emergency-reasons";
 import { releaseEmergency } from "./release-emergency";
+import { releaseOutage } from "./release-outage";
 import { unlockNotice } from "./unlock-notice";
 import type { JobDefinition } from "./types";
 
@@ -18,5 +19,6 @@ export const jobs: JobDefinition[] = [
   releaseEmergency,
   purgeEmergencyReasons,
   checkDrand,
+  releaseOutage,
   checkOverdueEmergency,
 ];

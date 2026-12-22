@@ -3,11 +3,11 @@ import { quicknetRounds } from "@wfi/crypto";
 import { newId } from "@wfi/server";
 import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { raiseAlert, resolveAlert } from "../alerts";
+import { DRAND_DOWN } from "../drand-outage";
 import type { JobDefinition } from "./types";
 
 const MIN = 60 * 1000;
 const KEEP = 7 * 24 * 60 * MIN;
-const KEY = "drand_down";
 
 /**
  * Every minute, asks drand for its newest round and compares it with the clock. Locks open
@@ -36,7 +36,7 @@ export const checkDrand: JobDefinition = {
     await db.delete(opsChecks).where(lt(opsChecks.checkedAt, new Date(now.getTime() - KEEP)));
 
     if (ok) {
-      await resolveAlert(ctx, KEY, "drand is reachable again");
+      await resolveAlert(ctx, DRAND_DOWN, "drand is reachable again");
       return;
     }
     logger.warn({ detail }, "drand check failed");
@@ -58,7 +58,7 @@ export const checkDrand: JobDefinition = {
     if (recent?.healthy === 0 && first?.oldest && first.oldest <= windowStart) {
       await raiseAlert(
         ctx,
-        KEY,
+        DRAND_DOWN,
         "drand has been unreachable",
         `No healthy drand check for ${config.drandDownMinutes} minutes (${detail}). Items that reach their date cannot open until it is back.`,
       );

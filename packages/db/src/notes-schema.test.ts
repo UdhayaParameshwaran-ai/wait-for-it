@@ -80,15 +80,17 @@ describe("notes.notes", () => {
     }
   });
 
-  it("lets the worker remove a note, then its spare copy and lock, but not change it", async () => {
+  it("lets the worker remove a note, then its spare copy and lock, and give it its first day again, but change nothing else", async () => {
     const { id, lockId } = await insertNote();
     await api.query(
       "insert into escrow.shares (lock_id, ciphertext, escrow_key_id) values ($1, $2, 'k')",
       [lockId, randomBytes(64)],
     );
-    await expect(
-      worker.query("update notes.notes set opened_at = now() where id = $1", [id]),
-    ).rejects.toThrow(/permission denied/);
+    await worker.query("update notes.notes set opened_at = null where id = $1", [id]);
+    for (const change of ["ciphertext = 'x'", "status = 'active'", "delete_token_hash = 'x'"])
+      await expect(
+        worker.query(`update notes.notes set ${change} where id = $1`, [id]),
+      ).rejects.toThrow(/permission denied/);
     await worker.query("delete from notes.notes where id = $1", [id]);
     await worker.query("delete from escrow.shares where lock_id = $1", [lockId]);
     await worker.query("delete from timelock.locks where id = $1", [lockId]);

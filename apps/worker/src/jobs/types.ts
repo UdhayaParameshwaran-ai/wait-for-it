@@ -19,6 +19,8 @@ export type WorkerSettings = {
   drandDownMinutes: number;
   /** How many rounds (3 seconds each) behind the clock still counts as healthy. */
   drandMaxLagRounds: number;
+  /** Hours drand must be down, and an item past its date, before we release its time share. */
+  drandReleaseHours: number;
   /** Hours an emergency request may wait before reviewers are warned. */
   emergencyAlertHours: number;
 };

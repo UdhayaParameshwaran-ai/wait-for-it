@@ -24,6 +24,7 @@ export const AuditAction = {
   EmergencyApproved: "emergency.approved",
   EmergencyRefused: "emergency.refused",
   EmergencyReleased: "emergency.released",
+  OutageReleased: "timelock.outage_released",
   NoteCreated: "note.created",
   NoteDeletionRequested: "note.deletion_requested",
   NoteDeletionCancelled: "note.deletion_cancelled",

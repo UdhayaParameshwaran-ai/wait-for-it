@@ -60,6 +60,7 @@ async function withContext<T>(
         reviewerEmails: [REVIEWER],
         drandDownMinutes: 15,
         drandMaxLagRounds: 20,
+        drandReleaseHours: 24,
         emergencyAlertHours: 12,
       },
     });

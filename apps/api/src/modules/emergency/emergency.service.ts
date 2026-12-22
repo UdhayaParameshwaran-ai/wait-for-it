@@ -1,3 +1,4 @@
+import { findReleasedTimeShare } from "../escrow/releases.repository";
 import type {
   CreateEmergencyRequest,
   EmergencyOptions,
@@ -239,8 +240,8 @@ export function createEmergencyService({
     /** T in plain form, once it has been released. Without a release there is nothing to give. */
     async timeShare(auth: Authenticated, itemId: string, context: RequestContext) {
       const item = await ownedItem(auth, itemId);
-      const release = item.lockId ? await repo.releaseFor(db, item.lockId) : null;
-      if (!release) throw new NotFoundError("Nothing has been released for this item.");
+      const timeShare = item.lockId ? await findReleasedTimeShare(db, item.lockId) : null;
+      if (!timeShare) throw new NotFoundError("Nothing has been released for this item.");
       await recordAudit(db, {
         occurredAt: clock.now(),
         actorType: "user",
@@ -251,7 +252,7 @@ export function createEmergencyService({
         outcome: "success",
         requestId: context.requestId,
       });
-      return { timeShare: Buffer.from(release.timeShare).toString("base64") };
+      return { timeShare };
     },
 
     // ---- The reviewer's side ----

@@ -33,6 +33,7 @@ describe("worker", () => {
         reviewerEmails: [],
         drandDownMinutes: 15,
         drandMaxLagRounds: 20,
+        drandReleaseHours: 24,
         emergencyAlertHours: 12,
       },
       storage: memoryObjectStore(),

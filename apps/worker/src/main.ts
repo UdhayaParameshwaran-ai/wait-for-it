@@ -25,6 +25,7 @@ const worker = createWorker({
     reviewerEmails: config.reviewerEmails,
     drandDownMinutes: config.drandDownMinutes,
     drandMaxLagRounds: config.drandMaxLagRounds,
+    drandReleaseHours: config.drandReleaseHours,
     emergencyAlertHours: config.emergencyAlertHours,
   },
   storage: s3ObjectStore(config.storage),

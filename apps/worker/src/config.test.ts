@@ -22,6 +22,7 @@ describe("readConfig", () => {
       drandRelays: expect.arrayContaining(["https://api.drand.sh"]),
       drandDownMinutes: 15,
       drandMaxLagRounds: 20,
+      drandReleaseHours: 24,
       emergencyAlertHours: 12,
       noteOpenedDays: 1,
       noteUnopenedDays: 30,

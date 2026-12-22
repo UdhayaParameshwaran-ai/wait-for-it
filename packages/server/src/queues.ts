@@ -11,6 +11,7 @@ export const queueNames = [
   "release-emergency",
   "purge-emergency-reasons",
   "check-drand",
+  "release-outage",
   "check-overdue-emergency",
 ] as const;
 

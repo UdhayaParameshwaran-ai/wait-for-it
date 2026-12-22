@@ -66,7 +66,13 @@ export const vaultItemListSchema = z.object({ items: z.array(vaultItemSchema) })
 /** Everything needed to open the item, or to build an export file. */
 export const vaultItemDetailSchema = vaultItemSchema.extend({
   userShareWrapped: z.string(),
-  timeShare: z.object({ scheme: z.string(), round: z.int(), locked: z.string() }),
+  timeShare: z.object({
+    scheme: z.string(),
+    round: z.int(),
+    locked: z.string(),
+    /** True once we have released it ourselves: get it from the time-share endpoint, not drand. */
+    released: z.boolean(),
+  }),
 });
 export type VaultItemDetail = z.infer<typeof vaultItemDetailSchema>;
 

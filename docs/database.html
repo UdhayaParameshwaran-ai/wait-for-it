@@ -288,7 +288,7 @@
   <tr><td><code>lock_id</code></td><td><code>uuid</code> unique, FK &rarr; timelock.locks</td><td>Its unlock time is the reveal time on the countdown</td></tr>
   <tr><td><code>ciphertext</code></td><td><code>bytea</code></td><td>Message and both names, encrypted. Size limited in configuration</td></tr>
   <tr><td><code>delete_token_hash</code></td><td><code>bytea</code></td><td>SHA-256 of the private delete link's token</td></tr>
-  <tr><td><code>opened_at</code></td><td><code>timestamptz</code> null</td><td>First time the note was fetched on or after its reveal time. Set once, never changed</td></tr>
+  <tr><td><code>opened_at</code></td><td><code>timestamptz</code> null</td><td>First time the note was fetched on or after its reveal time. Set once; cleared only by an outage release, so a note nobody could open gets its full day</td></tr>
   <tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td></td></tr>
 </table></div>
 <div class="why"><strong>Why there is no user column:</strong> notes are account-free for both sides. The private delete link proves the sender, so no account is needed.</div>

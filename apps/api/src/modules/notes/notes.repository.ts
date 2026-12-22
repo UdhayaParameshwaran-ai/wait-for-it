@@ -4,6 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 const columns = {
   id: noteRows.id,
   status: noteRows.status,
+  lockId: noteRows.lockId,
   ciphertext: noteRows.ciphertext,
   deleteTokenHash: noteRows.deleteTokenHash,
   openedAt: noteRows.openedAt,

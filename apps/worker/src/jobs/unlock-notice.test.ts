@@ -80,6 +80,7 @@ async function run(send: (m: MailMessage) => Promise<void>) {
         reviewerEmails: [],
         drandDownMinutes: 15,
         drandMaxLagRounds: 20,
+        drandReleaseHours: 24,
         emergencyAlertHours: 12,
       },
     });

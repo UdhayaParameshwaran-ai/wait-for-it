@@ -1,3 +1,4 @@
+import { findReleasedTimeShare } from "../escrow/releases.repository";
 import type { CreateNoteRequest, NoteManage, NoteOptions, NoteView } from "@wfi/contracts";
 import { quicknetRounds } from "@wfi/crypto";
 import { AuditAction, recordAudit, type Db } from "@wfi/db";
@@ -118,6 +119,7 @@ export function createNotesService({ db, clock, config }: Deps) {
           round: note.drandRound,
           locked: note.tlockTimeShare,
         },
+        releasedTimeShare: await findReleasedTimeShare(db, note.lockId),
         openedAt: iso(openedAt),
         expiresAt: iso(noteExpiresAt({ openedAt, unlockAt: note.unlockAt }, rules)),
       };

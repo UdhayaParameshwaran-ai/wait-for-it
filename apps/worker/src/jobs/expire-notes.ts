@@ -1,5 +1,6 @@
-import { AuditAction, locks, noteRows, recordAudit } from "@wfi/db";
-import { and, eq, isNull, lte, or } from "drizzle-orm";
+import { AuditAction, escrowReleases, locks, noteRows, recordAudit } from "@wfi/db";
+import { and, eq, isNotNull, isNull, lte, or } from "drizzle-orm";
+import { drandDownSince } from "../drand-outage";
 import { deleteNote } from "../notes/delete-note";
 import type { JobDefinition } from "./types";
 
@@ -8,7 +9,7 @@ const DAY = 24 * 60 * 60 * 1000;
 /**
  * A note lives one day after it was first opened, or 30 days after its reveal if nobody
  * opened it (both are settings). The API already stops serving it at that moment; this
- * removes what is stored.
+ * removes what is stored. While drand is down, notes nobody could open are left alone.
  */
 export const expireNotes: JobDefinition = {
   name: "expire-notes",
@@ -17,14 +18,19 @@ export const expireNotes: JobDefinition = {
     const now = clock.now();
     const openedBefore = new Date(now.getTime() - config.noteOpenedDays * DAY);
     const unlockedBefore = new Date(now.getTime() - config.noteUnopenedDays * DAY);
+    const drandDown = (await drandDownSince(db)) !== null;
     const expired = await db
       .select({ id: noteRows.id })
       .from(noteRows)
       .innerJoin(locks, eq(locks.id, noteRows.lockId))
+      .leftJoin(escrowReleases, eq(escrowReleases.lockId, noteRows.lockId))
       .where(
-        or(
-          lte(noteRows.openedAt, openedBefore),
-          and(isNull(noteRows.openedAt), lte(locks.unlockAt, unlockedBefore)),
+        and(
+          or(
+            lte(noteRows.openedAt, openedBefore),
+            and(isNull(noteRows.openedAt), lte(locks.unlockAt, unlockedBefore)),
+          ),
+          drandDown ? isNotNull(escrowReleases.id) : undefined,
         ),
       )
       .limit(200);

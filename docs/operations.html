@@ -59,12 +59,21 @@
 <tr><td><code>OPS_EMAIL</code></td><td>worker</td><td>none (log only)</td></tr>
 <tr><td><code>EMERGENCY_WAIT_HOURS</code> / <code>EMERGENCY_ANSWER_HOURS</code></td><td>api</td><td>72 / 24</td></tr>
 <tr><td><code>EMERGENCY_REASONS</code></td><td>api</td><td>six starter reasons</td></tr>
-<tr><td><code>ESCROW_PRIVATE_KEY</code></td><td>worker</td><td>none: approved requests wait until it is set</td></tr>
+<tr><td><code>ESCROW_PRIVATE_KEY</code></td><td>worker</td><td>none: emergency and outage releases wait until it is set</td></tr>
+<tr><td><code>DRAND_RELEASE_HOURS</code></td><td>worker</td><td>24</td></tr>
 <tr><td><code>DELETION_WAIT_DAYS</code>, <code>NOTE_OPENED_DAYS</code>, <code>NOTE_UNOPENED_DAYS</code></td><td>api, worker</td><td>7, 1, 30</td></tr>
 </table>
 
 <h2>4. If drand is gone for good</h2>
-<p>Locks depend on the public drand network. If it were permanently unavailable, nothing could open. The design's answer is an escrow release for outages: after the date plus a grace period, the worker would release each time key from our spare copy, and owners still need their own key to open. <strong>This is not built yet</strong>; it is the next operations task, and it should be built before a launch that promises dates.</p>
+<p>Locks depend on the public drand network. If it stays down, the worker releases each time key from our spare copy, so items and notes still open:</p>
+<ul>
+<li>Only when the "drand has been unreachable" alert has been open for 24 hours, and the item's own date passed at least 24 hours ago (<code>DRAND_RELEASE_HOURS</code> sets both). Never before the date.</li>
+<li>Owners still need their vault password, and a note still needs its full link. We cannot open anything ourselves.</li>
+<li>While drand is down, notes are not removed. A note someone tried to open during the outage gets its full day again when its key is released. Keep <code>DRAND_RELEASE_HOURS</code> no longer than <code>NOTE_OPENED_DAYS</code>, or the note page says "gone" until the release arrives.</li>
+<li>If drand comes back before the 24 hours are over, a note first tried early in the outage may have only a short time left.</li>
+<li>If the release-outage job alerts that it is failing, check <code>ESCROW_PRIVATE_KEY</code> and <code>ESCROW_KEY_ID</code> first.</li>
+<li>Files already downloaded as encrypted copies cannot use this by themselves: the opener needs the released time key (<code>--time-share</code>).</li>
+</ul>
 
 <h2>5. Secrets to rotate</h2>
 <ul>

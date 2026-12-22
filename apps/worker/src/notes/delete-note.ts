@@ -1,4 +1,4 @@
-import { escrowShares, locks, noteRows, type Executor } from "@wfi/db";
+import { escrowReleases, escrowShares, locks, noteRows, type Executor } from "@wfi/db";
 import { eq } from "drizzle-orm";
 
 /**
@@ -13,6 +13,7 @@ export async function deleteNote(tx: Executor, noteId: string): Promise<boolean>
     .where(eq(noteRows.id, noteId));
   if (!note) return false;
   await tx.delete(escrowShares).where(eq(escrowShares.lockId, note.lockId));
+  await tx.delete(escrowReleases).where(eq(escrowReleases.lockId, note.lockId));
   await tx.delete(noteRows).where(eq(noteRows.id, noteId));
   await tx.delete(locks).where(eq(locks.id, note.lockId));
   return true;

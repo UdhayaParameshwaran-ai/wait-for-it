@@ -178,17 +178,18 @@ const api = {
     return { body, key: encodeNoteKey(locked.userShare), deleteToken };
   },
 
-  /** Opens a note with the key from its link and the public drand beacon for its round. */
+  /**
+   * Opens a note with the key from its link and the public drand beacon for its round, or with
+   * the time share we released because drand was down.
+   */
   async openNote(
     noteId: string,
     key: string,
     view: Extract<NoteView, { state: "open" }>,
   ): Promise<Note> {
-    const timeShare = await timeLock.unlock(
-      view.timeShare.round,
-      view.timeShare.locked,
-      new Date(),
-    );
+    const timeShare = view.releasedTimeShare
+      ? fromBase64(view.releasedTimeShare)
+      : await timeLock.unlock(view.timeShare.round, view.timeShare.locked, new Date());
     return openNote({
       noteId,
       userShare: decodeNoteKey(key),
@@ -242,7 +243,8 @@ const api = {
 
   /**
    * Opens an item on or after its date, using the public drand beacon for its round. After an
-   * approved emergency release, the time share comes from us instead (`releasedTimeShare`).
+   * approved emergency, or a long drand outage, the time share comes from us instead
+   * (`releasedTimeShare`).
    */
   async open(
     item: VaultItemDetail,

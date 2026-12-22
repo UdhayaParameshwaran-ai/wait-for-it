@@ -35,6 +35,8 @@ export const noteViewSchema = z.discriminatedUnion("state", [
     unlockAt: z.iso.datetime(),
     ciphertext: z.base64(),
     timeShare: timeShareSchema,
+    /** Set only when drand was down for long after the date: the plain time share from us. */
+    releasedTimeShare: z.base64().nullable(),
     openedAt: z.iso.datetime(),
     /** When the note disappears: one day after it was first opened. */
     expiresAt: z.iso.datetime(),

@@ -1,11 +1,4 @@
-import {
-  emergencyMessages,
-  emergencyRequests,
-  escrowReleases,
-  locks,
-  vaultItems,
-  type Executor,
-} from "@wfi/db";
+import { emergencyMessages, emergencyRequests, locks, vaultItems, type Executor } from "@wfi/db";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
 export const live = ["submitted", "in_review", "approved"] as const;
@@ -99,13 +92,5 @@ export const emergencyRepository = {
       .where(and(eq(emergencyRequests.id, id), inArray(emergencyRequests.status, [...from])))
       .returning({ id: emergencyRequests.id });
     return updated.length === 1;
-  },
-
-  async releaseFor(db: Executor, lockId: string) {
-    const [row] = await db
-      .select({ timeShare: escrowReleases.timeShare })
-      .from(escrowReleases)
-      .where(eq(escrowReleases.lockId, lockId));
-    return row ?? null;
   },
 };

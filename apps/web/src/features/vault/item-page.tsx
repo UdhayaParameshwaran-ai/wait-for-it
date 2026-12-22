@@ -84,7 +84,10 @@ function ItemView({ item, meta }: { item: VaultItemDetail; meta: ItemMeta | null
     setBusy("open");
     setError(null);
     try {
-      const timeShare = released ? (await fetchReleasedTimeShare(item.id)).timeShare : undefined;
+      const timeShare =
+        released || item.timeShare.released
+          ? (await fetchReleasedTimeShare(item.id)).timeShare
+          : undefined;
       setOpened(await cryptoWorker().open(item, await fetchContent(item.id), timeShare));
     } catch (e) {
       setError(errorText(e));

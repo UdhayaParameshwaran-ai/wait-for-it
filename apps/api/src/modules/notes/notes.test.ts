@@ -170,6 +170,7 @@ describe("GET /v1/notes/:id", () => {
         round: note.body.lock.round,
         locked: note.body.lock.timeShareLocked,
       },
+      releasedTimeShare: null,
     });
     expect(new Date(first.expiresAt).getTime() - new Date(first.openedAt).getTime()).toBe(DAY);
 
@@ -177,6 +178,25 @@ describe("GET /v1/notes/:id", () => {
     const again = (await call("GET", `/v1/notes/${id}`)).json();
     expect(again.openedAt).toBe(first.openedAt);
     expect(again.expiresAt).toBe(first.expiresAt);
+  });
+
+  it("includes the time share after an outage release, but only once the note is open", async () => {
+    ctx = dbTestApp();
+    const { id } = await created(inDays(10));
+    const t = randomBytes(32);
+    await superuserQuery(
+      `insert into escrow.releases (id, lock_id, reason, time_share, released_at)
+       select $1, lock_id, 'drand_unavailable', $2, now() from notes.notes where id = $3`,
+      [randomUUID(), t, id],
+    );
+    expect(Object.keys((await call("GET", `/v1/notes/${id}`)).json()).sort()).toEqual([
+      "state",
+      "unlockAt",
+    ]);
+    ctx.clock.advance(10 * DAY + 10_000);
+    expect((await call("GET", `/v1/notes/${id}`)).json().releasedTimeShare).toBe(
+      t.toString("base64"),
+    );
   });
 
   it("is gone one day after it was first opened, and 30 days after the reveal if never opened", async () => {

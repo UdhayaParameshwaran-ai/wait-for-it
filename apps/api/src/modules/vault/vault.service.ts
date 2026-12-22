@@ -1,3 +1,4 @@
+import { findReleasedTimeShare } from "../escrow/releases.repository";
 import {
   ErrorCode,
   type CommitItemRequest,
@@ -206,6 +207,7 @@ export function createVaultService({ db, clock, storage, config, requireVaultPas
           scheme: `drand-${row.drandChain}`,
           round: row.drandRound!,
           locked: row.tlockTimeShare!,
+          released: (await findReleasedTimeShare(db, row.lockId!)) !== null,
         },
       };
     },

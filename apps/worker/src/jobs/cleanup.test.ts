@@ -76,6 +76,7 @@ function runCleanup(db: ReturnType<typeof createDatabase>["db"]) {
       reviewerEmails: [],
       drandDownMinutes: 15,
       drandMaxLagRounds: 20,
+      drandReleaseHours: 24,
       emergencyAlertHours: 12,
     },
   });

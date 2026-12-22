@@ -1,4 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { drandQuicknet } from "@wfi/crypto";
+import { fetchBeacon } from "../src/shared/crypto/drand";
 import { localDateTime } from "./helpers";
 
 /** Notes need no account. The API runs with LOCK_MIN_DAYS=0 here, so a note can open in seconds. */
@@ -100,5 +102,40 @@ test("the private delete link starts a wait that can be cancelled, and nobody el
   await recipient.page.goto(shareLink.replace(/#.*/, ""));
   await expect(recipient.page.getByText("This link is incomplete")).toBeVisible();
   await sender.context.close();
+  await recipient.context.close();
+});
+
+test("a note still opens when drand is unreachable, once the server has released its time share", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const { shareLink } = await createNote(page, { revealAt: new Date(Date.now() + 15_000) });
+  const recipient = await asRecipient(browser);
+
+  // No relay answers this browser. The worker's release is tested on its own; here the reply
+  // carries what it would have stored, worked out from the real beacon by the test itself.
+  let relayCalls = 0;
+  await recipient.context.route(/drand/, (route) => {
+    if (new URL(route.request().url()).pathname.includes("/public/")) relayCalls++;
+    return route.abort();
+  });
+  await recipient.context.route(/\/v1\/notes\/[0-9a-f-]{36}$/, async (route) => {
+    const response = await route.fetch();
+    const view = await response.json();
+    if (view.state === "open") {
+      expect(view.releasedTimeShare).toBeNull();
+      const { round, locked } = view.timeShare;
+      const t = await drandQuicknet(fetchBeacon).unlock(round, locked, new Date());
+      view.releasedTimeShare = Buffer.from(t).toString("base64");
+    }
+    await route.fulfill({ response, json: view });
+  });
+
+  await recipient.page.goto(shareLink);
+  await expect(recipient.page.getByText("Happy anniversary. Look under the bed.")).toBeVisible({
+    timeout: 90_000,
+  });
+  expect(relayCalls).toBe(0);
   await recipient.context.close();
 });
