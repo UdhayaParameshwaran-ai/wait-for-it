@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wait For It: security checklist</title>
+<style>
+  :root { --bg:#faf8ff; --card:#fff; --text:#1c1226; --muted:#6a5f78; --line:#e3d9f2; --accent:#50125f; --tint:#f1e9fd; --warn:#fff4dc; --warnline:#e0b04a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14091d; --card:#1d1128; --text:#ede6f7; --muted:#b3a6c4; --line:#3a2a4c; --accent:#d6b8f5; --tint:#2a1a3a; --warn:#33260c; --warnline:#8a6a1f; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:40px 20px 80px; }
+  h1 { font-size:2rem; line-height:1.25; margin:0 0 4px; color:var(--accent); }
+  h2 { font-size:1.4rem; margin:48px 0 12px; padding-bottom:6px; border-bottom:2px solid var(--line); color:var(--accent); }
+  h3 { font-size:1.1rem; margin:28px 0 8px; }
+  a { color:var(--accent); }
+  .meta { color:var(--muted); margin:0 0 24px; }
+  .vision { font-size:1.35rem; border-left:5px solid var(--accent); background:var(--tint); padding:16px 20px; border-radius:6px; margin:20px 0; }
+  .note { background:var(--warn); border:1px solid var(--warnline); border-radius:8px; padding:12px 16px; margin:16px 0; }
+  nav { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 20px; }
+  nav ol { columns:2; margin:8px 0; padding-left:20px; }
+  @media (max-width:600px) { nav ol { columns:1; } }
+  .scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; background:var(--card); margin:12px 0; font-size:.95rem; }
+  th, td { border:1px solid var(--line); padding:8px 12px; text-align:left; vertical-align:top; }
+  th { background:var(--tint); }
+  .tag { display:inline-block; font-size:.72rem; font-weight:600; border:1px solid var(--warnline); background:var(--warn); border-radius:20px; padding:0 8px; margin-left:4px; white-space:nowrap; }
+  .flow { display:flex; flex-wrap:wrap; align-items:stretch; gap:8px; margin:16px 0; padding:0; list-style:none; counter-reset:s; }
+  .flow li { counter-increment:s; flex:1 1 150px; background:var(--card); border:1px solid var(--line); border-top:4px solid var(--accent); border-radius:8px; padding:10px 12px; font-size:.92rem; }
+  .flow li::before { content:counter(s); display:block; font-weight:700; color:var(--accent); }
+  ul.check { list-style:none; padding-left:4px; }
+  ul.check li::before { content:"\2610  "; color:var(--accent); }
+</style>
+</head><body><main>
+<h1>Security checklist</h1>
+<p>Our own check of the code against the topics of OWASP ASVS level 2, a public list of what a secure web app should do. Checked on 22 December 2026. It is not a certificate and does not replace an outside review.</p>
+<p><strong>In short:</strong> 24 points are done, 10 are open, and 8 of those should be closed before launch.</p>
+<h2>1. Still open</h2>
+<table>
+<tr><th>What</th><th>Who</th><th>When</th></tr>
+<tr><td>Rotate the old database address and push-notification key; both are in the git history</td><td>You</td><td>Before launch</td></tr>
+<tr><td>Outside security review of the encryption and the lock rules</td><td>You choose a reviewer</td><td>Before launch</td></tr>
+<tr><td>Keep the escrow private key in a managed key service. Today the worker reads it from a setting</td><td>Needs the hosting choice</td><td>Before launch</td></tr>
+<tr><td>Backups, encryption at rest and an encrypted database connection</td><td>Needs the hosting choice</td><td>Before launch</td></tr>
+<tr><td>Delete a whole account from the account page. Today a person must do it by hand</td><td>To build</td><td>Before launch</td></tr>
+<tr><td>A way to report a harmful note</td><td>To build</td><td>Before launch</td></tr>
+<tr><td>Legal check of Terms and Privacy, and a contact address</td><td>You</td><td>Before launch</td></tr>
+<tr><td>Protect the main branch: review and green checks before merging</td><td>You, in GitHub settings</td><td>Before launch</td></tr>
+<tr><td>A second sign-in step. An email link is only as safe as the mailbox. The vault password still protects the content</td><td>To decide</td><td>Can follow launch</td></tr>
+<tr><td>Rate limits are kept in memory. With more than one API server each counts alone; share them then</td><td>To build</td><td>When a second API server is added</td></tr>
+</table>
+
+<h2>2. Done</h2>
+<h3>Signing in</h3>
+<table>
+<tr><th>What</th><th>Where it is tested or set</th></tr>
+<tr><td>Sign-in links work once, last 15 minutes and are stored only as a hash</td><td><code>apps/api/src/modules/auth/auth.test.ts</code></td></tr>
+<tr><td>Google sign-in checks state, and refuses addresses Google has not verified</td><td><code>auth/google.test.ts</code></td></tr>
+<tr><td>The reply is the same whether or not an email has an account</td><td><code>auth.test.ts</code></td></tr>
+<tr><td>Sessions end after 7 days unused or 30 days, and can all be ended at once</td><td><code>auth.test.ts</code></td></tr>
+<tr><td>The session cookie is Secure, HttpOnly and SameSite=Strict</td><td><code>auth.test.ts</code></td></tr>
+</table>
+<h3>Vault password</h3>
+<table>
+<tr><th>What</th><th>Where it is tested or set</th></tr>
+<tr><td>The password and recovery code never leave the browser; the server keeps a slow hash (Argon2id) of a derived proof</td><td><code>accounts.test.ts</code>, <code>packages/crypto</code></td></tr>
+<tr><td>Deleting, changing the password and emergency requests ask for it again</td><td><code>vault.test.ts</code>, <code>emergency.test.ts</code></td></tr>
+<tr><td>Wrong guesses are limited per address and per account</td><td><code>accounts.test.ts</code> (per account added with this checklist)</td></tr>
+</table>
+<h3>Who can see what</h3>
+<table>
+<tr><th>What</th><th>Where it is tested or set</th></tr>
+<tr><td>One user can never read or change another's items or sessions</td><td><code>vault.test.ts</code>, <code>auth.test.ts</code>, <code>emergency.test.ts</code></td></tr>
+<tr><td>Reviewers see the conversation only, and never review their own items</td><td><code>emergency.test.ts</code></td></tr>
+<tr><td>Each program has its own database account with only the rights it needs; the API cannot read our spare keys</td><td><code>packages/db/src/*.test.ts</code></td></tr>
+</table>
+<h3>Requests and pages</h3>
+<table>
+<tr><th>What</th><th>Where it is tested or set</th></tr>
+<tr><td>Every input is checked against a schema; unknown fields and oversized bodies are refused</td><td><code>app.test.ts</code></td></tr>
+<tr><td>Requests that change something must come from our own site</td><td><code>auth.test.ts</code></td></tr>
+<tr><td>Rate limits count real visitors, and a visitor cannot fake their address</td><td><code>app.test.ts</code></td></tr>
+<tr><td>A strict content security policy: no inline scripts, no outside scripts, no framing</td><td><code>apps/web/src/security-headers.test.ts</code>, browser tests</td></tr>
+<tr><td>Secrets in links sit after the #, so they never reach a server or its logs</td><td><code>auth.test.ts</code>, <code>e2e/notes.spec.ts</code></td></tr>
+</table>
+<h3>Encryption</h3>
+<table>
+<tr><th>What</th><th>Where it is tested or set</th></tr>
+<tr><td>Only standard methods: AES-256-GCM, HKDF, Argon2id, RSA-OAEP, and drand time locks</td><td><code>packages/crypto</code></td></tr>
+<tr><td>Changed content, wrong keys and mixed-up items are refused</td><td><code>packages/crypto</code> tests</td></tr>
+<tr><td>Our spare key opens nothing alone, and is released only after an approval or a long drand outage</td><td><code>emergency.test.ts</code>, <code>release-outage.test.ts</code></td></tr>
+</table>
+<h3>Logs and errors</h3>
+<table>
+<tr><th>What</th><th>Where it is tested or set</th></tr>
+<tr><td>Errors never show internal details; each has a reference number</td><td><code>app.test.ts</code>, <code>route-error.test.tsx</code></td></tr>
+<tr><td>Logs leave out request bodies, tokens, cookies and emails</td><td><code>packages/server</code> logger tests</td></tr>
+<tr><td>Security events go to a record that cannot be edited</td><td><code>packages/db/src/*.test.ts</code></td></tr>
+</table>
+<h3>Code and builds</h3>
+<table>
+<tr><th>What</th><th>Where it is tested or set</th></tr>
+<tr><td>Every pull request is scanned for unsafe code (CodeQL), leaked secrets and known holes in dependencies</td><td><code>.github/workflows</code></td></tr>
+<tr><td>Containers do not run as an administrator</td><td><code>infra/Dockerfile</code></td></tr>
+</table>
+
+<h2>3. Not needed</h2>
+<table>
+<tr><th>What</th><th>Why</th></tr>
+<tr><td>Virus scanning of uploads</td><td>Files are encrypted in the browser, so there is nothing to scan. They are only ever given back to their owner.</td></tr>
+<tr><td>Password rules for signing in</td><td>There is no sign-in password.</td></tr>
+<tr><td>Card payment rules</td><td>There are no payments.</td></tr>
+</table>
+</main></body></html>

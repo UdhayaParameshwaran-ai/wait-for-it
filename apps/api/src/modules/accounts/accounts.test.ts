@@ -4,10 +4,12 @@ import {
   b64,
   dbTestApp,
   requestAs,
+  SESSION_COOKIE,
   signInAs,
   signInWithVault,
   superuserQuery,
   vaultSetupBody,
+  WEB_ORIGIN,
 } from "../../test/helpers";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -243,5 +245,35 @@ describe("yearly recovery code check", () => {
     expect(
       (await send("POST", "/v1/vault/recovery-check", { recoveryProof: b64(32) })).statusCode,
     ).toBe(404);
+  });
+});
+
+describe("guessing a vault password", () => {
+  it("is limited per account, wherever the guesses come from and whichever page they use", async () => {
+    ctx = dbTestApp();
+    const owner = await userWithVault();
+    const other = await userWithVault();
+    let visitor = 0;
+    // Every guess comes from a new address, so the per-address limit never applies.
+    const guess = (cookie: string, passwordProof: string) =>
+      ctx.app.inject({
+        method: "PUT",
+        url: "/v1/vault/password",
+        payload: changeBody(passwordProof, 1),
+        headers: { origin: WEB_ORIGIN },
+        cookies: { [SESSION_COOKIE]: cookie },
+        remoteAddress: `203.0.113.${++visitor}`,
+      });
+
+    for (let i = 0; i < 9; i++) expect((await guess(owner.cookie, b64(32))).statusCode).toBe(403);
+    const reset = await owner.send("POST", "/v1/vault/password/reset", resetBody(b64(32), 1));
+    expect(reset.statusCode).toBe(403);
+
+    // The tenth was the last: now even the right password waits.
+    expect((await guess(owner.cookie, owner.proof)).statusCode).toBe(429);
+    expect((await guess(other.cookie, b64(32))).statusCode).toBe(403);
+
+    ctx.clock.advance(15 * 60 * 1000);
+    expect((await guess(owner.cookie, owner.proof)).statusCode).toBe(204);
   });
 });

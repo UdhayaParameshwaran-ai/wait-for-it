@@ -8,19 +8,26 @@ import { AuditAction, recordAudit, type Db } from "@wfi/db";
 import { ConflictError, ForbiddenError, NotFoundError, type Clock } from "@wfi/server";
 import type { Authenticated, RequestContext } from "../auth/auth.service";
 import { hashProof, proofMatches } from "./password-proof";
+import { guessLimit } from "./guess-limit";
 import { accountsRepository as repo } from "./accounts.repository";
 
 const bytes = (base64: string) => Buffer.from(base64, "base64");
 
 export function createAccountsService({ db, clock }: { db: Db; clock: Clock }) {
+  const guesses = guessLimit(clock);
+
   /**
-   * The check for every sensitive action (changing the password now; deleting and
-   * emergency requests later). A wrong proof is recorded and refused.
+   * The check for every sensitive action: changing the password, deleting an item and
+   * emergency requests. A wrong proof is recorded and refused.
    */
   async function requireVaultPassword(auth: Authenticated, proof: string, context: RequestContext) {
     const keys = await repo.find(db, auth.user.id);
     if (!keys) throw new NotFoundError("Set up your vault first.");
-    if (await proofMatches(keys.passwordProofHash, proof)) return keys;
+    guesses.take(auth.user.id);
+    if (await proofMatches(keys.passwordProofHash, proof)) {
+      guesses.clear(auth.user.id);
+      return keys;
+    }
     await recordAudit(db, {
       occurredAt: clock.now(),
       actorType: "user",
@@ -36,7 +43,11 @@ export function createAccountsService({ db, clock }: { db: Db; clock: Clock }) {
   async function requireRecoveryProof(auth: Authenticated, proof: string, context: RequestContext) {
     const keys = await repo.find(db, auth.user.id);
     if (!keys) throw new NotFoundError("Set up your vault first.");
-    if (keys.recoveryProofHash && (await proofMatches(keys.recoveryProofHash, proof))) return keys;
+    guesses.take(auth.user.id);
+    if (keys.recoveryProofHash && (await proofMatches(keys.recoveryProofHash, proof))) {
+      guesses.clear(auth.user.id);
+      return keys;
+    }
     await recordAudit(db, {
       occurredAt: clock.now(),
       actorType: "user",

@@ -8,6 +8,8 @@ Product and design documents live in [`docs/`](docs/):
 - [Vision and MVP](docs/vision-mvp.html)
 - [Architecture](docs/architecture.html)
 - [Database design](docs/database.html)
+- [Operations runbook](docs/operations.html)
+- [Security checklist](docs/security-checklist.html)
 
 ## Layout
 
